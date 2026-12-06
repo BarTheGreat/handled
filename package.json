@@ -1,0 +1,9 @@
+{
+  "name": "handled",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Your AI listens to the call, suggests what they're asking for, and says it when you tap Give.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test/server.test.js && node test/app.test.js" },
+  "engines": { "node": ">=18" }
+}

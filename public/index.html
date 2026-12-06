@@ -1,0 +1,2325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="theme-color" content="#F2F2F7" />
+<meta name="apple-mobile-web-app-title" content="Handled" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<title>Handled</title>
+<style>
+  /* Calm teal on iPhone grey, soft white cards, pill buttons, and the iPhone's own font and controls.
+     White text on teal and red passes WCAG AA. Light mode only, even when the phone is in dark mode. */
+  :root {
+    color-scheme: light;
+    --bg: #F2F2F7; --card: #FFFFFF; --pressed: #EBEBF0;
+    --label: #000000; --label2: #6C6C70; --label3: rgba(60, 60, 67, .3);
+    --sep: rgba(60, 60, 67, .29); --fill: rgba(120, 120, 128, .16); --round: #E3E6EA;
+    --teal: #0B7A84; --teal-dark: #08646C; --teal-soft: #E3F2F3; --teal-ink: #075F67;
+    --red: #D70015; --amber: #8A5300; --amber-soft: #FFF1D6; --warn-card: #FFF8EA;
+    --shadow: 0 1px 2px rgba(0, 30, 40, .05), 0 6px 18px rgba(0, 30, 40, .06);
+    --bar: rgba(242, 242, 247, .94);
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body {
+    margin: 0 auto; max-width: 600px; background: var(--bg); color: var(--label);
+    font: 17px/1.3 var(--font); letter-spacing: -0.4px; -webkit-font-smoothing: antialiased;
+    padding: env(safe-area-inset-top) 16px calc(40px + env(safe-area-inset-bottom));
+  }
+  body.in-call { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+  body.tabs { padding-bottom: calc(96px + env(safe-area-inset-bottom)); } /* room for the tab bar */
+  body.sheet-open { overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 8px; }
+  .hidden { display: none !important; }
+  p, h1, h2 { margin: 0; }
+  .vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  svg { display: block; flex: none; }
+
+  /* ---------- top bar ---------- */
+  .navbar { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 0 -8px; }
+  .nav-btn {
+    display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px;
+    background: none; border: 0; color: var(--teal); font-size: 17px;
+  }
+  .nav-btn.strong { font-weight: 600; }
+  .nav-btn:disabled { color: var(--label3); cursor: default; }
+  .nav-btn svg { width: 22px; height: 22px; margin-left: -6px; }
+  .nav-icon { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: none; border: 0; color: var(--teal); }
+  .nav-icon svg { width: 25px; height: 25px; }
+  .nav-sub { display: flex; gap: 6px; padding-right: 8px; color: var(--label2); font-size: 15px; letter-spacing: -0.24px; }
+  .timer { font-variant-numeric: tabular-nums; }
+
+  /* ---------- type ---------- */
+  .hello { margin-top: 6px; font-size: 17px; color: var(--label2); }
+  .big { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: .2px; }
+  .h { margin: 26px 4px 8px; font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: .1px; }
+  .caps { margin: 22px 16px 7px; font-size: 13px; line-height: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: -0.08px; color: var(--label2); }
+  .footnote { margin: 8px 16px 0; font-size: 13px; line-height: 18px; letter-spacing: -0.08px; color: var(--label2); }
+  .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .title { font-size: 17px; }
+  .subtitle { font-size: 15px; line-height: 20px; color: var(--label2); letter-spacing: -0.24px; }
+  .strong { font-weight: 600; }
+  .one-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .quote { margin: 0 4px; font-size: 17px; line-height: 22px; }
+  .quote.waiting { color: var(--label2); }
+  .big-quote { margin: 0 4px; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.2px; }
+  .detail { color: var(--label2); font-size: 17px; text-align: right; }
+  .link { color: var(--teal); }
+  .missing { color: var(--amber); }
+
+  /* ---------- cards and rows ---------- */
+  .card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); }
+  .rows { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 0 16px; overflow: hidden; }
+  .rows.flat { background: none; box-shadow: none; border-radius: 0; padding: 0; overflow: visible; }
+  .row {
+    position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 11px 0;
+    background: none; border: 0; text-align: left; color: var(--label); text-decoration: none;
+  }
+  .row.link { color: var(--teal); }
+  /* hairline separators between rows, inset to where the text starts */
+  .rows > * + *::before, .sep::before {
+    content: ""; position: absolute; top: 0; right: 0; left: var(--inset, 0);
+    height: 1px; transform: scaleY(.5); transform-origin: top; background: var(--sep);
+  }
+  .sep { position: relative; }
+  .rows.with-icon { --inset: 52px; }
+  button.row:active, label.row:active, a.row:active { opacity: .55; }
+  .row.empty { color: var(--label2); }
+  .chevron { width: 14px; height: 14px; color: var(--label3); }
+  .row svg.icon { width: 22px; height: 22px; color: var(--teal); }
+
+  .avatar {
+    width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; padding: 0; border: 0;
+    color: #FFFFFF; font-size: 16px; font-weight: 600; letter-spacing: 0; background: var(--c, #636366);
+  }
+  .avatar.small { width: 34px; height: 34px; font-size: 13px; }
+  .me { width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--teal-soft); color: var(--teal); }
+  .me svg { width: 24px; height: 24px; }
+  .me.sm { width: 40px; height: 40px; }
+  .me.sm svg { width: 20px; height: 20px; }
+  .tile {
+    width: 40px; height: 40px; border-radius: 10px; flex: none; background: var(--teal-soft);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .tile b { font-size: 9px; font-weight: 600; letter-spacing: .2px; color: var(--teal); text-transform: uppercase; line-height: 1; }
+  .tile span { font-size: 20px; line-height: 1.05; letter-spacing: 0; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: block; width: 100%; min-height: 50px; margin-top: 12px; padding: 0 16px; border: 0; border-radius: 28px;
+    background: var(--teal); color: #FFFFFF; font-size: 17px; font-weight: 600; text-align: center;
+  }
+  .btn:active { background: var(--teal-dark); }
+  .btn:disabled { background: var(--fill); color: var(--label2); font-weight: 400; }
+  .btn.busy:disabled { background: var(--teal); color: #FFFFFF; opacity: .6; font-weight: 600; }
+  .btn.quiet { background: var(--teal-soft); color: var(--teal-ink); }
+  .btn.danger { margin-top: 24px; background: var(--card); color: var(--red); box-shadow: var(--shadow); font-weight: 400; }
+  .btn.danger.armed { background: var(--red); color: #FFFFFF; font-weight: 600; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 36px; padding: 0 14px;
+    border: 0; border-radius: 18px; background: var(--teal); color: #FFFFFF; font-size: 15px; font-weight: 600; letter-spacing: -0.24px;
+  }
+  .pill svg { width: 16px; height: 16px; }
+  .pill:active { background: var(--teal-dark); }
+  .pill:disabled { opacity: .6; }
+  .small-btn {
+    flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 17px;
+    background: var(--teal-soft); color: var(--teal-ink); font-size: 15px; font-weight: 600; letter-spacing: -0.24px;
+  }
+  .link-row {
+    display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 8px 4px 0;
+    border: 0; background: none; color: var(--teal); font-weight: 600; text-align: left;
+  }
+  .link-row .detail { font-size: 15px; font-weight: 400; }
+  .search-row svg { width: 18px; height: 18px; color: var(--label2); }
+  .row input[type=search] { flex: 1; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; outline: none; font-size: 17px; -webkit-appearance: none; }
+  #pResults .rows { margin-top: 10px; }
+  #pResults .rows.stale { opacity: .45; pointer-events: none; transition: opacity .15s; } /* while the next search runs */
+  /* Long names and addresses wrap once: "Massachusetts Eye and Ear Infirmary" vs "…Associates", and which town */
+  #pResults .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .paddr { color: var(--teal); text-decoration: none; font-size: 15px; letter-spacing: -0.24px; }
+  .say-row { display: flex; gap: 10px; margin-top: 12px; }
+  .say-row .btn { margin-top: 0; }
+  .say-row .spell-btn { flex: none; width: auto; padding: 0 22px; }
+  .send { width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: var(--teal); color: #FFFFFF; display: grid; place-items: center; flex: none; }
+  .send svg { width: 16px; height: 16px; }
+
+  /* ---------- home ---------- */
+  .banner {
+    display: flex; align-items: center; gap: 12px; width: 100%; margin: 10px 0 4px; padding: 14px 16px;
+    border: 0; border-radius: 20px; background: var(--teal); color: #FFFFFF; text-align: left;
+  }
+  .banner .title { font-weight: 600; }
+  .banner .subtitle { color: rgba(255, 255, 255, .88); }
+  .banner .back { font-size: 15px; font-weight: 600; }
+  .banner svg { width: 14px; height: 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .pcard { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; padding: 14px; }
+  .pcard-main {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 10px; width: 100%; padding: 0;
+    border: 0; background: none; color: inherit; text-align: left;
+  }
+  .pcard-main:active { opacity: .55; }
+  .pcard .text { width: 100%; }
+  .pcard .title { font-weight: 600; }
+  .add-card {
+    display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 142px; padding: 14px;
+    border: 0; color: var(--teal); font-weight: 600;
+  }
+  .add-card svg { width: 20px; height: 20px; }
+  .hint { margin: 10px 4px 0; font-size: 15px; color: var(--label2); }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .appt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; text-align: left; }
+  .appt .title { font-weight: 600; }
+  .empty-card { padding: 16px; color: var(--label2); }
+  .warn-note { margin: 10px 0 0; padding: 14px 16px; background: var(--warn-card); color: var(--amber); font-size: 15px; letter-spacing: -0.24px; }
+  .row-main {
+    display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0;
+    border: 0; background: none; text-align: left; color: inherit;
+  }
+  .row-main:active { opacity: .55; }
+  .me.late { background: var(--amber-soft); color: var(--amber); }
+  .pill.quiet { background: var(--teal-soft); color: var(--teal-ink); }
+  .pill.plain { background: none; color: var(--teal); padding: 0 8px; }
+  .tag {
+    display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; vertical-align: 2px;
+    background: var(--teal-soft); color: var(--teal-ink); font-size: 12px; font-weight: 600; letter-spacing: 0;
+  }
+  /* a follow-up the recap suggests */
+  .suggest { margin-top: 14px; padding: 14px 16px; box-shadow: inset 0 0 0 2px var(--teal), var(--shadow); }
+  .suggest .from { margin-top: 4px; font-size: 15px; color: var(--label2); letter-spacing: -0.24px; }
+  .suggest .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .suggest.added { box-shadow: var(--shadow); color: var(--teal-ink); font-weight: 600; }
+
+  /* ---------- a provider's page ---------- */
+  .phead { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 6px; text-align: center; }
+  .phead .avatar { width: 72px; height: 72px; font-size: 28px; }
+  .pname { font-size: 26px; line-height: 31px; font-weight: 700; letter-spacing: .2px; }
+  .pactions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .pact {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border: 0; border-radius: 14px;
+    background: var(--card); box-shadow: var(--shadow); color: var(--teal); font-size: 13px; letter-spacing: -0.08px;
+  }
+  .pact svg { width: 22px; height: 22px; }
+  .pact.main { background: var(--teal); color: #FFFFFF; }
+  .pact:active { opacity: .7; }
+
+  /* ---------- call ---------- */
+  .status { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 14px 16px; }
+  .status .title { font-weight: 600; }
+  .status.busy .me, .status.warn .me { background: var(--amber-soft); color: var(--amber); }
+  .status.off .me { background: #E9E9EE; color: var(--label2); }
+  .status.warn { background: var(--warn-card); }
+  .status.warn .title { color: var(--amber); }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mb {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 58px; padding: 10px 12px 10px 14px;
+    border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); font-weight: 600; text-align: left;
+  }
+  .mb b { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--teal); color: #FFFFFF; font-size: 18px; }
+  .mb:active { background: var(--pressed); }
+  .ask { margin-top: 14px; padding: 2px 16px 16px; }
+  #askBox { animation: arrive .3s cubic-bezier(.2, .9, .3, 1.15); }
+  @keyframes arrive { from { transform: translateY(8px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+  .tick { cursor: pointer; }
+  .tick.off { cursor: default; }
+  .mark { position: relative; width: 24px; height: 24px; flex: none; }
+  .mark svg { position: absolute; inset: 0; width: 24px; height: 24px; }
+  .mark .on { opacity: 0; }
+  .tick input:checked ~ .mark .on { opacity: 1; }
+  .tick input:checked ~ .mark .ring { opacity: 0; }
+  .tick:has(input:focus-visible) { outline: 3px solid var(--teal); outline-offset: -3px; }
+  .more-btn { color: var(--teal); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    min-height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--card);
+    box-shadow: inset 0 0 0 1px rgba(60, 60, 67, .18); font-size: 16px; letter-spacing: -0.3px;
+  }
+  .chip.on { background: var(--teal); color: #FFFFFF; box-shadow: none; }
+  .tx-line { align-items: flex-start; gap: 10px; }
+  .tx-who { flex: none; width: 26px; padding-top: 2px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--label2); }
+  .tx-line .quote { margin: 0; }
+  .tx-line.ai .tx-who, .tx-line.ai .quote { color: var(--teal); }
+
+  /* round call buttons pinned to the bottom, like the iPhone call screen */
+  .call-controls {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    padding: 12px 10px calc(12px + env(safe-area-inset-bottom));
+    background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 -.5px 0 var(--sep);
+  }
+  .controls-inner { display: flex; justify-content: space-around; max-width: 440px; margin: 0 auto; }
+  .round { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 72px; padding: 0; background: none; border: 0; font-size: 13px; letter-spacing: -0.08px; }
+  .round .circle { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; background: var(--round); color: var(--label); transition: background .15s, color .15s; }
+  .round .circle svg { width: 28px; height: 28px; }
+  .round.on .circle { background: var(--teal); color: #FFFFFF; }
+  .round.end .circle { background: var(--red); color: #FFFFFF; }
+  .round.end .circle svg { width: 34px; height: 34px; }
+  .round:active .circle { opacity: .7; }
+  .round:disabled { opacity: .35; cursor: default; }
+
+  .keypad {
+    position: fixed; left: 0; right: 0; bottom: calc(108px + env(safe-area-inset-bottom)); z-index: 6;
+    padding: 18px 16px 6px; background: var(--bar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .12);
+  }
+  .key-display { min-height: 34px; margin-bottom: 8px; text-align: center; font-size: 28px; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .keys { display: grid; grid-template-columns: repeat(3, 72px); justify-content: center; gap: 14px 28px; }
+  .key {
+    width: 72px; height: 72px; border-radius: 50%; border: 0; background: var(--round);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; letter-spacing: 0;
+  }
+  .key b { font-size: 32px; font-weight: 400; line-height: 1; }
+  .key small { min-height: 12px; margin-top: 2px; font-size: 10px; font-weight: 700; letter-spacing: 2px; }
+  .key:active { background: var(--label3); }
+  /* Fast taps don't zoom, and holding a key (⌫ to clear) doesn't select text or open the iPhone's callout */
+  .key { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .keypad .nav-btn { display: block; margin: 6px auto 0; }
+
+  /* ---------- tabs ---------- */
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+    background: var(--bar); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 -.5px 0 var(--sep);
+  }
+  .tab {
+    flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 48px; padding: 2px 0 0;
+    border: 0; background: none; color: var(--label2); font-size: 11px; font-weight: 600; letter-spacing: .1px;
+  }
+  .tab svg { width: 25px; height: 25px; }
+  .tab.on { color: var(--teal); }
+  .h-row { display: flex; align-items: flex-end; justify-content: space-between; }
+  .see-all { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--teal); font-size: 17px; }
+  /* Keypad | Recents, like the iPhone's segmented control */
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; max-width: 300px; margin: 16px auto 0; padding: 2px; border-radius: 9px; background: var(--fill); }
+  .seg-btn { min-height: 36px; border: 0; border-radius: 7px; background: none; font-size: 15px; letter-spacing: -0.24px; }
+  .seg-btn.on { background: var(--card); font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 3px 1px rgba(0, 0, 0, .04); }
+  #recentsBox { margin-top: 18px; }
+
+  /* ---------- dial ---------- */
+  .dial-number { min-height: 44px; margin-top: 28px; text-align: center; font-size: 34px; line-height: 44px; letter-spacing: 1px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .dial-who { min-height: 22px; margin: 2px 0 18px; text-align: center; font-size: 17px; font-weight: 600; color: var(--teal); }
+  .key.flat { background: none; }
+  .key.flat:active { background: var(--fill); }
+  .dial-call { display: grid; place-items: center; width: 72px; height: 72px; margin: 18px auto 0; padding: 0; border: 0; border-radius: 50%; background: #1E8E3E; color: #FFFFFF; }
+  .dial-call svg { width: 32px; height: 32px; }
+  .dial-call:disabled { background: var(--fill); color: var(--label2); }
+  .dial-call:active { opacity: .7; }
+
+  /* ---------- sheets ---------- */
+  /* The wrapper is the part of the screen you can see (above the keyboard, see fitSheets); the sheet scrolls inside
+     it without dragging the page behind along */
+  .sheet-wrap { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; }
+  .scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, .35); touch-action: none; }
+  .sheet {
+    position: relative; width: 100%; max-width: 600px; max-height: calc(100% - 12px - env(safe-area-inset-top)); overflow: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    background: var(--bg); border-radius: 16px 16px 0 0; padding: 6px 16px calc(28px + env(safe-area-inset-bottom));
+    animation: rise .32s cubic-bezier(.2, .9, .3, 1);
+  }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: none; } }
+  .grabber { width: 36px; height: 5px; margin: 0 auto 4px; border-radius: 3px; background: var(--label3); }
+  /* Cancel and Save stay in reach while you scroll */
+  .sheet-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 0 -16px;
+    position: sticky; top: -6px; z-index: 2; background: var(--bg); padding: 4px 8px 6px; }
+  .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 600; text-align: center; }
+  .sheet-head .nav-btn:last-child { justify-self: end; }
+  .sheet-head + .rows, .sheet-head + .card { margin-top: 14px; }
+
+  /* text fields in rows */
+  .field-label { width: 140px; flex: none; }
+  .row input[type=text], .row input[type=tel], .row input[type=email], .row input[type=password], .row input[type=date], .row input[type=time] {
+    flex: 1; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; outline: none; font-size: 17px;
+  }
+  .row input[type=date], .row input[type=time] { text-align: right; color: var(--teal); }
+  .row input::placeholder { color: var(--label3); }
+  .row select { border: 0; background: none; color: var(--label2); font-size: 17px; text-align: right; }
+  .row input.c-label { flex: 0 0 38%; }
+  .minus { width: 24px; height: 44px; margin: -11px 0; padding: 0; display: grid; place-items: center; background: none; border: 0; }
+  .minus svg, .add-icon svg { width: 22px; height: 22px; }
+  .speak svg { width: 22px; height: 22px; color: var(--teal); }
+
+  /* iOS switch */
+  .switch {
+    appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 51px; height: 31px; margin: 0;
+    border-radius: 16px; background: var(--fill); cursor: pointer; transition: background .2s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+    background: #FFFFFF; box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 1px 1px rgba(0, 0, 0, .16); transition: transform .2s;
+  }
+  .switch:checked { background: var(--teal); }
+  .switch:checked::after { transform: translateX(20px); }
+
+  /* ---------- lock ---------- */
+  #lock { min-height: 88vh; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+  .app-icon { display: block; width: 76px; height: 76px; margin: 0 auto 14px; border-radius: 18px; box-shadow: 0 6px 18px rgba(11, 122, 132, .3); }
+  #lock h1 { font-size: 28px; font-weight: 700; letter-spacing: .36px; }
+  #lockMsg { margin: 6px 0 22px; font-size: 15px; letter-spacing: -0.24px; color: var(--label2); }
+  #lock .rows { text-align: left; }
+
+  /* ---------- toast + offline ---------- */
+  #toast, #offline {
+    position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%); z-index: 20;
+    max-width: calc(100% - 32px); padding: 10px 18px; border-radius: 22px; font-size: 15px; font-weight: 600; letter-spacing: -0.24px;
+    background: var(--bar); color: var(--label); box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  }
+  #toast { opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #toast.show { opacity: 1; }
+  #toast.err { color: var(--red); }
+  #offline { color: var(--red); }
+  #offline:not(.hidden) + #toast { top: calc(env(safe-area-inset-top) + 58px); } /* stack under the offline note */
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOCK -->
+<section id="lock" class="hidden">
+  <img class="app-icon" src="/apple-touch-icon.png" alt="" aria-hidden="true" />
+  <h1 id="lockTitle">Handled</h1>
+  <p id="lockMsg">Enter your passcode to unlock.</p>
+  <div class="rows">
+    <label class="row"><input id="pin" type="password" placeholder="Passcode" autocomplete="current-password" aria-label="Passcode" /></label>
+  </div>
+  <button id="unlock" class="btn">Unlock</button>
+</section>
+
+<!-- Back to a call that's on, from any tab or a provider's page -->
+<button id="activeBanner" class="banner hidden" data-go="call">
+  <span class="text"><span class="title one-line" id="bannerText">On a call</span><span class="subtitle one-line" id="bannerSub"></span></span>
+  <span class="back">Return</span>
+  <svg viewBox="0 0 24 24"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
+<!-- HOME -->
+<section id="home" class="hidden">
+  <div class="navbar">
+    <button id="settingsBtn" class="nav-icon" aria-label="Settings" data-icon="gear"></button>
+    <button id="meBtn" class="avatar small" style="--c:var(--teal)" aria-label="My Details">?</button>
+  </div>
+
+  <p class="hello" id="hello">Hi there</p>
+  <h1 class="big">Who are we calling?</h1>
+  <p id="weakPin" class="card warn-note hidden" role="note">Your passcode is short, so it's easier to guess. On Render, set <b>PIN</b> to 10 or more characters, like three random words and a number.</p>
+  <div id="todoBox" class="hidden">
+    <h2 class="h">To do</h2>
+    <div id="todo" class="rows with-icon"></div>
+  </div>
+  <div id="provs" class="grid"></div>
+  <p id="provsHint" class="hint hidden">Add your dentist, doctor, or insurer. Then call them with one tap.</p>
+
+  <div class="h-row"><h2 class="h">Coming up</h2>
+    <button class="see-all" data-go="appointments">See all ›</button></div>
+  <div id="appts" class="stack"></div>
+</section>
+
+<!-- A PROVIDER'S PAGE -->
+<section id="provider" class="hidden">
+  <div class="navbar">
+    <button class="nav-btn" data-go="home"><svg viewBox="0 0 24 24"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Home</button>
+    <button id="editProviderBtn" class="nav-btn">Edit</button>
+  </div>
+  <div id="providerBody"></div>
+</section>
+
+<!-- DIAL: any number, the one-tap way; and recent calls -->
+<section id="dial" class="hidden">
+  <div id="dialSeg" class="seg" role="group" aria-label="Keypad or Recents"></div>
+  <div id="dialPad">
+    <p id="dialNumber" class="dial-number"></p>
+    <p id="dialWho" class="dial-who" aria-live="polite"></p>
+    <div id="dialKeys" class="keys"></div>
+    <button id="dialCall" class="dial-call" aria-label="Call" disabled><span data-icon="phone"></span></button>
+  </div>
+  <div id="recentsBox" class="hidden">
+    <div id="recaps" class="rows with-icon"></div>
+  </div>
+</section>
+
+<!-- APPOINTMENTS -->
+<section id="appointments" class="hidden">
+  <div class="navbar"><span></span><button id="newApptBtn" class="nav-icon" aria-label="New Appointment" data-icon="plain"></button></div>
+  <h1 class="big">Appointments</h1>
+  <div id="apptsEmpty" class="card empty-card hidden" style="margin-top:14px">No appointments yet. Tap ＋, or add one from a recent call.</div>
+  <div id="apptsUpBox"><h2 class="h">Upcoming</h2><div id="apptsUp" class="stack"></div></div>
+  <div id="apptsPastBox" class="hidden"><h2 class="h">Past</h2><div id="apptsPast" class="stack"></div></div>
+</section>
+
+<!-- CALL -->
+<section id="call" class="hidden">
+  <div class="navbar">
+    <button class="nav-btn" data-go="home"><svg viewBox="0 0 24 24"><path d="M15 4.5L7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Home</button>
+    <span class="nav-sub"><span id="callWho"></span><span class="timer" id="callTimer"></span></span>
+  </div>
+
+  <p id="statusLive" class="vh" role="status" aria-live="polite"></p>
+  <div id="statusCard" class="card status off">
+    <span class="me" id="statusIcon" aria-hidden="true"></span>
+    <span class="text"><span class="title" id="statusTitle">No call right now</span><span class="subtitle" id="statusSub"></span></span>
+  </div>
+
+  <p id="costLine" class="footnote hidden"></p>
+  <p id="connectHelp" class="footnote hidden">Didn't ring? Check that your phone has signal. If you don't answer within 20 seconds, I'll stop, so your voicemail never reaches them.</p>
+
+  <div id="menuBox" class="hidden">
+    <h2 class="h">Choices I heard</h2>
+    <div id="menuGrid" class="menu-grid"></div>
+  </div>
+  <button id="resumeBtn" class="btn hidden" aria-describedby="statusSub">Someone picked up · bring the AI back</button>
+  <div id="lastBox" class="hidden">
+    <h2 class="caps" style="margin-left:4px">Last heard</h2>
+    <p id="lastQuote" class="quote"></p>
+  </div>
+
+  <div id="talkBox" class="hidden">
+    <div id="askBox" class="hidden">
+      <h2 class="h" id="askHead">They asked</h2>
+      <p id="askQuote" class="big-quote"></p>
+      <div class="card ask">
+        <div id="askRows" class="rows flat"></div>
+        <button id="moreBtn" class="row more-btn sep">＋ Add another detail</button>
+        <div id="moreRows" class="rows flat sep hidden"></div>
+        <div class="say-row"><button id="giveBtn" class="btn" disabled>Choose what to say</button>
+          <button id="spellBtn" class="btn quiet spell-btn" disabled>Spell</button></div>
+      </div>
+    </div>
+    <div id="latestBox">
+      <h2 class="h">Latest</h2>
+      <p id="heard" class="quote waiting">Nothing yet. I'm listening, and I'll only speak when you tap.</p>
+      <button id="txBtn" class="link-row hidden" data-open-tx>Full transcript <span class="detail" id="txCount"></span></button>
+      <h2 class="h">Give a detail</h2>
+      <div id="chips" class="chips"></div>
+      <p id="chipsEmpty" class="footnote hidden" style="margin-left:4px">Nothing saved yet. Add your details from your initials on Home.</p>
+      <div class="say-row"><button id="giveBtn2" class="btn" disabled>Choose what to say</button>
+        <button id="spellBtn2" class="btn quiet spell-btn" disabled>Spell</button></div>
+    </div>
+  </div>
+
+  <div id="endedBox" class="hidden"></div>
+
+  <div id="noCall" class="hidden">
+    <button id="lastTxBtn" class="link-row hidden" data-open-tx>Last call's transcript <span class="detail">›</span></button>
+  </div>
+</section>
+
+<!-- Call buttons, pinned to the bottom of the call screen -->
+<div id="callCard" class="call-controls hidden">
+  <div class="controls-inner">
+    <button id="keysBtn" class="round"><span class="circle" data-icon="keypad"></span><span>Keypad</span></button>
+    <button id="sayBtn" class="round"><span class="circle" data-icon="speaker"></span><span>Say</span></button>
+    <button id="aiBtn" class="round"><span class="circle" data-icon="wave"></span><span id="aiLabel">AI off</span></button>
+    <button id="hangBtn" class="round end"><span class="circle" data-icon="end"></span><span id="hangLabel">End</span></button>
+  </div>
+</div>
+
+<div id="keypad" class="keypad hidden" role="dialog" aria-label="Keypad">
+  <div id="keyDisplay" class="key-display" aria-live="polite"></div>
+  <div id="keys" class="keys"></div>
+  <button id="keysHide" class="nav-btn">Hide</button>
+</div>
+
+<!-- Tabs along the bottom: Home, Dial, Appointments (drawn by renderTabs) -->
+<nav id="tabbar" class="tabbar hidden" aria-label="Tabs"></nav>
+
+<div id="sheetWrap" class="sheet-wrap hidden">
+  <div class="scrim" data-scrim></div>
+  <div id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+</div>
+
+<div id="offline" class="hidden" role="status">Can't reach the server. Retrying…</div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ---------- tiny helpers ---------- */
+const APP_NAME = "Handled"; // the app's name, in one place (and in manifest.webmanifest and the <title>)
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("cp_" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("cp_" + k, JSON.stringify(v)); } catch (e) {} },
+};
+let toastT;
+function toast(msg, err) {
+  const t = $("#toast"); t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(toastT); toastT = setTimeout(() => (t.className = ""), Math.max(2600, msg.length * 60)); // long ones stay long enough to read
+}
+const fmtDate = (ms) => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+// 4:12, or 1:15:03 past an hour, like the iPhone call screen
+function fmtTimer(sec) {
+  const t = Math.max(0, Math.floor(sec)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const ss = String(s).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+const minsOf = (sec) => Math.max(1, Math.round(sec / 60)) + " min";
+const sentence = (s) => s.replace(/\.+$/, "") + "."; // "Line busy" or "Invalid number." -> one period
+// Recents-style date: weekday within the last week, otherwise the date
+const shortDate = (ms) => Date.now() - ms < 6 * 86400000
+  ? new Date(ms).toLocaleDateString([], { weekday: "short" })
+  : new Date(ms).toLocaleDateString([], { month: "numeric", day: "numeric" });
+
+const HANDSET = "M6.9 3.6c.6-.4 1.4-.2 1.8.4l1.7 2.8c.4.6.2 1.3-.3 1.7L8.6 9.6c.9 2.3 2.7 4.1 5 5l1.1-1.5c.4-.5 1.1-.7 1.7-.3l2.8 1.7c.6.4.8 1.2.4 1.8l-1 1.7c-.6 1-1.8 1.5-2.9 1.2C10.1 18 6 13.9 4.8 8.3c-.3-1.1.2-2.3 1.2-2.9z";
+const ICON = {
+  chevron: `<svg class="chevron" viewBox="0 0 24 24"><path d="M9 4.5l7.5 7.5L9 19.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  phone: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="${HANDSET}"/></svg>`,
+  end: `<svg viewBox="0 0 24 24" fill="currentColor"><path transform="rotate(135 12 12)" d="${HANDSET}"/></svg>`,
+  speaker: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l4.5-4v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>`,
+  keypad: `<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="4" r="2"/><circle cx="12" cy="4" r="2"/><circle cx="18" cy="4" r="2"/><circle cx="6" cy="10" r="2"/><circle cx="12" cy="10" r="2"/><circle cx="18" cy="10" r="2"/><circle cx="6" cy="16" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="18" cy="16" r="2"/><circle cx="12" cy="22" r="2"/></svg>`,
+  wave: `<svg viewBox="0 0 24 24" fill="currentColor"><rect x="2.5" y="9.5" width="3" height="5" rx="1.5"/><rect x="7.5" y="6" width="3" height="12" rx="1.5"/><rect x="12.5" y="3" width="3" height="18" rx="1.5"/><rect x="17.5" y="7.5" width="3" height="9" rx="1.5"/></svg>`,
+  menu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8.5 6h11.5M8.5 12h11.5M8.5 18h11.5"/><circle cx="4" cy="6" r="1.2" fill="currentColor"/><circle cx="4" cy="12" r="1.2" fill="currentColor"/><circle cx="4" cy="18" r="1.2" fill="currentColor"/></svg>`,
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`,
+  alert: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.3 3.9c.8-1.3 2.6-1.3 3.4 0l7.6 13.2c.8 1.3-.2 2.9-1.7 2.9H4.4c-1.5 0-2.5-1.6-1.7-2.9zM12 8.2c-.6 0-1 .4-1 1v4.6c0 .6.4 1 1 1s1-.4 1-1V9.2c0-.6-.4-1-1-1zm0 7.7a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4z"/></svg>`,
+  gear: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>`,
+  calendarPlus: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>`,
+  tickOn: `<svg class="on" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="var(--teal)"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  ring: `<svg class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.2" fill="none" stroke="rgba(60,60,67,.3)" stroke-width="1.8"/></svg>`,
+  minus: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="var(--red)"/><path d="M7 12h10" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="var(--teal)"/><path d="M12 7v10M7 12h10" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  plain: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  flag: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>`,
+  cal: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`,
+  up: `<svg viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>`,
+  house: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2L2.8 11a1 1 0 001.3 1.5l.9-.8V20a1 1 0 001 1h4.5v-5.5h3V21H18a1 1 0 001-1v-8.3l.9.8a1 1 0 001.3-1.5z"/></svg>`,
+};
+
+document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = ICON[el.dataset.icon]));
+$("#lockTitle").textContent = APP_NAME;
+
+/* ---------- data kept on this phone ---------- */
+let PIN = store.get("pin", "");
+let DEVICE = store.get("device", ""); // the server's mark for this phone once it has unlocked: others' wrong guesses can't lock it out
+let providers, recaps, seenRecaps, appts, followups, myDetails, autoAi;
+function loadSaved() {
+  // Your numbers at each provider get ids too
+  providers = store.get("providers", []).map((p) => ({ ...p, numbers: (p.numbers || []).map((n, i) => ({ ...n, id: n.id || "n" + i })) }));
+  recaps = store.get("recaps", []);
+  seenRecaps = store.get("seenRecaps", recaps.map((r) => r.id)); // so a deleted recap doesn't come back from the server
+  appts = store.get("appts", []);
+  followups = store.get("followups", []); // { id, providerId, provider, note, due, ref, recapId }
+  myDetails = withIds(store.get("details", {})); // what you've saved in My Details
+  autoAi = store.get("autoAi", true);
+}
+// Your own details get an id, so a checked one stays itself when another is added or removed
+function withIds(d) {
+  const custom = (Array.isArray(d.custom) ? d.custom : []).map((c, i) => ({ ...c, id: c.id || "c" + i }));
+  return { ...d, custom };
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+loadSaved();
+let serverDetails = {};    // the server's P_* values: the fallback, and the first fill-in
+let FIELDS = {};           // the details the AI can say: key -> label (from the server)
+let S = {};                // last server state
+let shownAt = 0, dismissedAt = 0;
+let asked = [];            // details they're asking for right now
+let askedText = "";        // what they said when they asked
+const picked = new Set();  // details checked for the next Say: field keys, or "custom:<i>" for your own
+const autoTicked = new Set(); // checked by the app, not by you: unchecked again if the question goes away
+let moreOpen = false;      // "Add another detail" is open
+let giving = false;        // a Say is on its way; nothing else can be said until it's done
+let sheetKind = "";        // "" | "provider:new" | "provider:<id>" | "appt:<id>" | "recap:<id>" | "settings" | "details" | "say" | "transcript" | "restore"
+let armed = "", armedT;    // a Delete tapped once: "kind:id"
+let draft = null;          // My Details while its sheet is open
+let pendingRestore = null;
+let view = "home";
+let dialMode = "keypad";   // Dial shows its Keypad or Recents
+let dialed = "";           // the number typed on Dial's keypad
+let dialing = false;       // Dial's Call was tapped and the call is being set up
+let backHeld = false, backT; // holding ⌫ clears the number (the tap that ends the hold doesn't delete again)
+let currentProvider = ""; // whose page is open
+let hadCall = false;       // a one-tap call was on at the last poll
+let lastCall = null;       // the latest one-tap call: { providerId, provider, seconds, reason, ai, heard, done }
+let ended = null;          // the call-ended screen, until you leave the call screen or start another call
+let curView = { below: "none" };
+let tx = { call: null, last: 0, lines: [] }; // live transcript; kept in memory only, until the next call
+let polling = 0;           // check-ins on their way: the 1-second timer skips its turn instead of piling up
+let sheetDirty = false;    // something changed in the open sheet: tapping outside it doesn't throw that away
+// Provider search (New Provider): what you typed, what came back, the one you picked (-1: none yet)
+const PLACE_START = { query: "", searched: "", inflight: "", results: [], source: "", warning: "", status: "", note: "", picked: -1, filled: null };
+const place = { ...PLACE_START };
+let placeT;                // the search waits until you stop typing
+
+// Yours once you've saved My Details, even a field you emptied; the server's only for what you never saved
+const detail = (k) => (typeof myDetails[k] === "string" ? myDetails[k] : serverDetails[k]) || "";
+// A date as YYYY-MM-DD, read strictly (a 4-digit year and a real day; no guessing, no Feb 30 -> Mar 2): as picked,
+// "March 4th, 2005", "4 March 2005", or "3/4/2005". "" if it can't be read. (Not Date.parse: Safari and Chrome disagree.)
+const MONTH_WORDS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const monthOf = (w) => { const x = w.toLowerCase().replace(/\.$/, ""); return x.length >= 3 ? MONTH_WORDS.findIndex((m) => m.startsWith(x)) + 1 : 0; };
+function isoOf(s) {
+  const t = String(s || "").trim(), p = (n) => String(n).padStart(2, "0");
+  let y, mo, d, m;
+  if ((m = t.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = t.match(/^([a-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i))) [y, mo, d] = [+m[3], monthOf(m[1]), +m[2]];
+  else if ((m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]+\.?),?\s+(\d{4})$/i))) [y, mo, d] = [+m[3], monthOf(m[2]), +m[1]];
+  else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) [y, mo, d] = [+m[3], +m[1], +m[2]];
+  else return "";
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(y, mo, 0).getDate() ? `${y}-${p(mo)}-${p(d)}` : "";
+}
+// A picked date shown as "March 4, 2005"; anything else as written
+function niceDate(s) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(String(s || "")) && isoOf(s);
+  return iso ? new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8)).toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) : s;
+}
+const myName = () => detail("name");
+const myFirst = () => myName().trim().split(/\s+/)[0] || "";
+const customs = () => (Array.isArray(myDetails.custom) ? myDetails.custom : []);
+
+/* ---------- API ---------- */
+async function api(p, payload) {
+  // PIN goes in a header, never the URL (URLs end up in logs). Encoded so any character works.
+  const headers = { "x-pin": encodeURIComponent(PIN) };
+  if (DEVICE) headers["x-device"] = DEVICE;
+  if (myFirst()) headers["x-me"] = encodeURIComponent(myFirst()); // so the server never takes you for the rep
+  const opts = payload
+    ? { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(payload) }
+    : { headers };
+  const r = await fetch(p, opts);
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 429) { lock(data.error); throw new Error(data.error || "Wrong passcode"); }
+  if (!r.ok) throw new Error(data.error || "Something went wrong");
+  if (typeof data.device === "string" && data.device !== DEVICE) { DEVICE = data.device; store.set("device", DEVICE); }
+  return data;
+}
+
+/* ---------- phone numbers ---------- */
+const digitsOf = (s) => String(s || "").replace(/\D/g, "");
+// What can be dialed: a US number (10 digits, or 11 starting with 1; area codes don't start with 0 or 1), or + and 8 to 15 digits
+function dialable(s) {
+  const t = String(s || "").trim(), d = digitsOf(t);
+  if (t.startsWith("+")) return d.length >= 8 && d.length <= 15;
+  return /^1?[2-9]\d{9}$/.test(d);
+}
+// A whole US number as "(617) 555-0188", others as + and the digits; anything not whole as it is
+function fmtNumber(s) {
+  const t = String(s || "").trim(), d = digitsOf(t);
+  if (!dialable(t)) return t;
+  if (t.startsWith("+")) return "+" + d;
+  const us = d.slice(-10);
+  return `(${us.slice(0, 3)}) ${us.slice(3, 6)}-${us.slice(6)}`;
+}
+// The same number however it's written (a US number with or without its leading 1)
+const numberKey = (s) => digitsOf(s).replace(/^1(?=\d{10}$)/, "");
+const sameNumber = (a, b) => numberKey(a) !== "" && numberKey(a) === numberKey(b);
+// A call you dialed is named by its number: that number, or "" for a name
+function numberIn(name) {
+  const t = String(name || "").trim();
+  return !/\p{L}/u.test(t) && dialable(t) ? t : "";
+}
+const providerWithNumber = (n) => providers.find((p) => sameNumber(p.phone, n));
+
+/* ---------- navigation ---------- */
+function go(next) {
+  view = next;
+  if (next !== "call") ended = null;
+  ["home", "call", "provider", "dial", "appointments"].forEach((v) => $("#" + v).classList.toggle("hidden", v !== next));
+  if (next === "call") $("#activeBanner").classList.add("hidden");
+  if (next === "provider") renderProviderPage();
+  if (next === "appointments") renderAppts(); // one that just passed the hour moves to Past
+  if (next === "dial") { dialMode = "keypad"; renderDial(); } // the tab always opens on its keypad
+  renderTabs();
+  renderCall();
+  window.scrollTo(0, 0);
+}
+// The tab bar: on Home (and a provider's page, which is part of Home), Dial, and Appointments; not on a call
+const TABS = [["home", "house", "Home"], ["dial", "keypad", "Dial"], ["appointments", "cal", "Appointments"]];
+function renderTabs() {
+  const tab = view === "provider" ? "home" : view;
+  const on = TABS.some(([k]) => k === tab);
+  $("#tabbar").classList.toggle("hidden", !on);
+  document.body.classList.toggle("tabs", on);
+  setHTML($("#tabbar"), TABS.map(([k, icon, label]) => `<button class="tab${k === tab ? " on" : ""}" data-tab="${k}"${k === tab ? ' aria-current="page"' : ""}>${ICON[icon]}<span>${label}</span></button>`).join(""));
+}
+$("#tabbar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (!b || b.dataset.tab === view) return; // the page you're on: keep your place (Dial stays on Recents)
+  go(b.dataset.tab);
+  const on = $("#tabbar .tab.on"); if (on && on.focus) on.focus(); // the bar was redrawn: keep VoiceOver and the keyboard on it
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-go]");
+  if (b) go(b.dataset.go);
+  if (e.target.closest("[data-open-tx]")) openSheet("transcript");
+});
+
+/* ---------- HOME ---------- */
+const TYPE_COLOR = {
+  "Primary care": "#0B7A84", Dentist: "#0E6E8F", "Eye doctor": "#9A5B00", Specialist: "#7E3BB0",
+  Hospital: "#B4232F", Insurance: "#4B49C9", Pharmacy: "#2F7A3B", Other: "#636366",
+};
+// One of the types above (not a name every object has, like "constructor", from a backup file)
+const isType = (t) => Object.prototype.hasOwnProperty.call(TYPE_COLOR, t);
+const colorOf = (t) => (isType(t) ? TYPE_COLOR[t] : TYPE_COLOR.Other);
+const initials = (name) => name.replace(/^(dr|mr|mrs|ms)\.?\s+/i, "").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+function renderHome() { renderMe(); renderTodo(); renderProviders(); renderAppts(); renderRecaps(); renderDial(); refreshProviderPage(); }
+function renderMe() {
+  $("#hello").textContent = myFirst() ? `Hi ${myFirst()}` : "Hi there";
+  $("#meBtn").textContent = myName() ? initials(myName()) : "?";
+}
+function renderProviders() {
+  const cards = providers.map((p) => `<div class="card pcard">
+      <button class="pcard-main" data-open-provider="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(p.type)}">
+        <span class="avatar" style="--c:${colorOf(p.type)}" aria-hidden="true">${esc(initials(p.name) || "?")}</span>
+        <span class="text"><span class="title one-line">${esc(p.name)}</span><span class="subtitle one-line">${esc(p.type)}</span></span>
+      </button>
+      <button class="pill" data-call="${esc(p.id)}" aria-label="Call ${esc(p.name)}">${ICON.phone}Call</button>
+    </div>`);
+  cards.push(`<button class="card add-card" data-add-provider>${ICON.plain}Add someone</button>`);
+  $("#provs").innerHTML = cards.join("");
+  $("#provsHint").classList.toggle("hidden", providers.length > 0);
+}
+$("#provs").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-call]");
+  if (c) return callProvider(c.dataset.call, c);
+  if (e.target.closest("[data-add-provider]")) return newProvider();
+  const o = e.target.closest("[data-open-provider]");
+  if (o) openProvider(o.dataset.openProvider);
+});
+
+// Every one-tap call starts here: one of your providers, or a number you dialed. A saved provider's number is
+// their call; any other number is named by the number. True once it's on its way.
+async function startCall({ providerId = "", number = "" }, btn) {
+  const p = providers.find((x) => x.id === providerId) || (number ? providerWithNumber(number) : null);
+  if (!p && !number) return false;
+  const name = p ? p.name : fmtNumber(number), phone = p ? p.phone : number;
+  // Never your phone's own dialer: that call would have no AI. Say what's in the way instead.
+  if (S.oneTap === undefined) { toast("Still reaching the server. Try again in a moment.", true); return false; }
+  if (!S.oneTap) {
+    const missing = Array.isArray(S.oneTapMissing) ? S.oneTapMissing : [];
+    toast(`One-tap calling isn't set up.${missing.length ? ` On Render (Environment), check: ${missing.join(", ")}.` : ""}`, true);
+    return false;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    await api("/api/call", { name, number: phone, autoAi, me: myName(), providerId: p ? p.id : "" });
+    lastCall = { providerId: p ? p.id : null, provider: name, seconds: null, reason: "", ai: false, heard: { refs: [], rep: "" }, done: false };
+    ended = null;
+    dropMissingPicks(); // their reference and your numbers there are details now
+    toast("Your phone is ringing. Answer, then press 1.");
+    go("call"); poll();
+    return true;
+  } catch (err) { toast(err.message, true); return false; }
+  finally { if (btn) btn.disabled = false; }
+}
+function callProvider(id, btn) { return startCall({ providerId: id }, btn); }
+// Who to call back for a recap, a to-do, or the call that just ended: their provider, or the number you dialed
+function callBackFor(providerId, name) {
+  if (providerId && providers.some((p) => p.id === providerId)) return { providerId };
+  const number = numberIn(name), p = number && providerWithNumber(number); // a number you've saved since is theirs
+  return p ? { providerId: p.id } : number ? { number } : null;
+}
+const callBackName = (b) => (b.providerId ? providers.find((p) => p.id === b.providerId).name : fmtNumber(b.number));
+
+const upcoming = () => appts.filter((a) => a.when > Date.now() - 3600000).sort((a, b) => a.when - b.when);
+// Calendar files (Add to Calendar, Remind me)
+const icsTime = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+const icsText = (s) => String(s).replace(/[\\;,]/g, (c) => "\\" + c).replace(/\r?\n/g, "\\n");
+function icsFold(line) {
+  const out = []; let cur = "", bytes = 0;
+  for (const ch of line) {
+    const n = new TextEncoder().encode(ch).length;
+    if (bytes + n > 75) { out.push(cur); cur = " "; bytes = 1; }
+    cur += ch; bytes += n;
+  }
+  return [...out, cur].join("\r\n");
+}
+const icsFile = (lines) => "data:text/calendar;charset=utf-8," +
+  encodeURIComponent(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//CallCoPilot//EN", ...lines.filter(Boolean), "END:VCALENDAR"].map(icsFold).join("\r\n"));
+function icsLink(a) {
+  return icsFile(["BEGIN:VEVENT", `UID:${a.id}@callcopilot`, `DTSTAMP:${icsTime(Date.now())}`, `DTSTART:${icsTime(a.when)}`, `DTEND:${icsTime(a.when + 3600000)}`,
+    `SUMMARY:${icsText(a.provider + " appointment")}`, a.ref ? `DESCRIPTION:${icsText("Ref # " + a.ref)}` : "", "END:VEVENT"]);
+}
+// More than an hour past: newest first
+const pastAppts = () => appts.filter((a) => a.when <= Date.now() - 3600000).sort((a, b) => b.when - a.when);
+function renderAppts() {
+  const up = upcoming(), past = pastAppts();
+  // Home: the next 3 (See all opens the Appointments tab)
+  $("#appts").innerHTML = up.length ? up.slice(0, 3).map(apptCard).join("") : `<div class="card empty-card">None yet. Add one from a recent call.</div>`;
+  // The Appointments tab: upcoming soonest first, then past ones
+  $("#apptsEmpty").classList.toggle("hidden", appts.length > 0);
+  $("#apptsUpBox").classList.toggle("hidden", !appts.length);
+  $("#apptsUp").innerHTML = up.length ? up.map(apptCard).join("") : `<div class="card empty-card">Nothing coming up.</div>`;
+  $("#apptsPastBox").classList.toggle("hidden", !past.length);
+  $("#apptsPast").innerHTML = past.map(apptCard).join("");
+}
+function apptCard(a) {
+    const d = new Date(a.when);
+    const when = d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return `<button class="card appt" data-open-appt="${esc(a.id)}">
+      <span class="tile" role="img" aria-label="${esc(d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }))}">
+        <b aria-hidden="true">${d.toLocaleDateString([], { weekday: "short" })}</b><span aria-hidden="true">${d.getDate()}</span></span>
+      <span class="text"><span class="title one-line">${esc(a.provider)}</span><span class="subtitle one-line">${esc(when)}${a.ref ? " · ref " + esc(a.ref) : ""}</span></span>
+      ${ICON.chevron}</button>`;
+}
+$("#appts").addEventListener("click", (e) => {
+  const o = e.target.closest("[data-open-appt]");
+  if (o) openSheet("appt:" + o.dataset.openAppt);
+});
+$("#appointments").addEventListener("click", (e) => {
+  const o = e.target.closest("[data-open-appt]");
+  if (o) openSheet("appt:" + o.dataset.openAppt);
+});
+$("#newApptBtn").onclick = () => openSheet("appt-new:");
+
+function mergeRecaps(list) {
+  let changed = false;
+  for (const r of list || []) {
+    if (seenRecaps.includes(r.id)) continue;
+    // Rebuilt after a server restart, a recap knows only the name: tie it to that provider now, so a rename keeps it.
+    // A call you dialed is named by its number: it's theirs if you've saved that number since.
+    const same = r.providerId ? [] : providers.filter((x) => x.name === r.provider || (numberIn(r.provider) && sameNumber(x.phone, r.provider))); // two: neither
+    // A call the AI left and rejoined is one recap made of parts: all of them are seen (a restart rebuilds parts)
+    seenRecaps.push(r.id, ...(Array.isArray(r.partIds) ? r.partIds.filter((x) => typeof x === "string" && x !== r.id) : []));
+    recaps.unshift(same.length === 1 ? { ...r, providerId: same[0].id, provider: same[0].name } : r); changed = true;
+  }
+  if (changed) {
+    recaps = recaps.slice(0, 50); store.set("recaps", recaps);
+    seenRecaps = seenRecaps.slice(-200); store.set("seenRecaps", seenRecaps);
+    renderRecaps(); refreshProviderPage(); dropMissingPicks(); toast("Call recap saved"); // a newer reference shows at once
+  }
+}
+function recapLine(r) {
+  const parts = [];
+  if (r.rep) parts.push("Spoke with " + r.rep);
+  if (r.minutes) parts.push(minsOf(r.minutes * 60));
+  if (typeof r.cost === "number" && r.cost > 0) parts.push(`about $${r.cost.toFixed(2)}`);
+  return parts.join(", ") || "Call recap";
+}
+function renderRecaps() {
+  if (!recaps.length) { $("#recaps").innerHTML = `<div class="row empty">After each call, a recap shows up here.</div>`; return; }
+  $("#recaps").innerHTML = recaps.map((r) => `<button class="row" data-open-recap="${esc(r.id)}">
+      <span class="me sm" aria-hidden="true">${ICON.phone}</span>
+      <span class="text"><span class="title one-line">${esc(r.provider)}</span><span class="subtitle one-line">${esc(recapLine(r))}</span></span>
+      <span class="detail">${esc(shortDate(r.at))}</span>${ICON.chevron}</button>`).join("");
+}
+$("#recaps").addEventListener("click", (e) => {
+  const o = e.target.closest("[data-open-recap]");
+  if (o) openSheet("recap:" + o.dataset.openRecap);
+});
+/* ---------- follow-ups ---------- */
+// When to follow up, from what was said: "decision in 7 to 10 business days", "call back Tuesday", "October 15".
+// Rules are tried in this order; the first that matches wins. 9 AM on that day.
+const NUM_WORDS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const MONTH3 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function followupDate(text, from) {
+  if (!from) return null;
+  const t = String(text || "");
+  const N = "\\b(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|a|an)";
+  const num = (x) => NUM_WORDS[x.toLowerCase()] ?? Number(x);
+  const day0 = new Date(from); day0.setHours(9, 0, 0, 0);
+  const plus = (n) => { const d = new Date(day0); d.setDate(d.getDate() + n); return d; };
+  const plusWork = (n) => { const d = new Date(day0); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n--; } return d; };
+  const on = (mo, day, year) => {
+    const y = year || day0.getFullYear();
+    if (mo < 0 || mo > 11 || day < 1 || day > new Date(y, mo + 1, 0).getDate()) return null; // no Feb 30
+    const d = new Date(y, mo, day, 9);
+    if (year) return d > day0 ? d : null; // "March 4, 2005" is a date of birth, not a follow-up
+    if (d <= day0) {
+      if (day0 - d < 60 * 86400000) return null; // a recent date (like a date of service) is the past, not next year
+      d.setFullYear(d.getFullYear() + 1);
+      if (d.getMonth() !== mo) return null;
+    }
+    return d;
+  };
+  const DAY = "(?:mon|tues|wednes|thurs|fri|satur|sun)day";
+  const rules = [
+    [`${N}\\s*(?:to|-|or)\\s*${N}\\s+(?:business|working)\\s+days?`, (m) => plusWork(num(m[2]))],
+    [`${N}\\s+(?:business|working)\\s+days?`, (m) => plusWork(num(m[1]))],
+    [`${N}\\s*(?:to|-|or)\\s*${N}\\s+days?\\b`, (m) => plus(num(m[2]))],
+    [`${N}\\s+days?\\b`, (m) => plus(num(m[1]))],
+    [`${N}\\s+weeks?\\b`, (m) => plus(7 * num(m[1]))],
+    ["\\bnext week\\b", () => plus(7)],
+    ["\\btomorrow\\b", () => plus(1)],
+    // A weekday, but not office hours ("Monday through Friday")
+    [`\\b(?:next\\s+)?(${WEEKDAYS.join("|")})\\b(?!\\s*(?:through|thru|to|-|–)\\s*${DAY})`, (m, before) =>
+      /(through|thru|to|-|–)\s*$/i.test(before) ? null : plus((WEEKDAYS.indexOf(m[1].toLowerCase()) - day0.getDay() + 7) % 7 || 7)],
+    // "May 2", but not "you may 2…"
+    ["\\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?",
+      (m) => (m[1] === "may" ? null : on(MONTH3.indexOf(m[1].slice(0, 3).toLowerCase()), Number(m[2]), m[3] && Number(m[3])))],
+    // "10/20", but not part of 3/4/05, and not "1/2 hour"
+    ["\\b(\\d{1,2})/(\\d{1,2})\\b(?!/\\d)(?!\\s*(?:hours?|hrs?|minutes?|mins?|cups?|tablets?|pills?|inch))",
+      (m, before) => (/[\d/]$/.test(before) ? null : on(Number(m[1]) - 1, Number(m[2])))],
+  ];
+  for (const [re, when] of rules) {
+    for (const m of t.matchAll(new RegExp(re, "gi"))) {
+      const before = t.slice(Math.max(0, m.index - 16), m.index), after = t.slice(m.index + m[0].length, m.index + m[0].length + 8);
+      // "3 days ago" is the past; "twice a day" is how often
+      if (/^\s*ago\b/i.test(after) || /\b(once|twice|\d+ times|per|every)\s+$/i.test(before)) continue;
+      const d = when(m, before);
+      if (!d || d <= day0) continue;
+      // What was said: the sentence it's in (or just the words, if that's long)
+      const sentence = sentenceAround(t, m.index, m[0].length);
+      return { due: d.getTime(), phrase: sentence.length > 70 ? m[0] : sentence };
+    }
+  }
+  return null;
+}
+// The sentence around t[at..at+len], not split at "Dr." or "Jan." (no lookbehind: older iPhones can't run it)
+function sentenceAround(t, at, len) {
+  const abbr = (i) => /\b(?:Dr|Mr|Mrs|Ms|St|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)$/.test(t.slice(0, i));
+  let start = 0, end = t.length;
+  for (const b of t.matchAll(/[.!?]+(\s+|$)/g)) {
+    if (abbr(b.index)) continue;
+    if (b.index + b[0].length <= at) start = b.index + b[0].length;
+    else if (b.index >= at + len) { end = b.index; break; }
+  }
+  return t.slice(start, end).trim();
+}
+const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const fmtDay = (ms) => new Date(ms).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+const ymd = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+function dueLabel(due, now = Date.now()) {
+  const days = Math.round((startOfDay(due) - startOfDay(now)) / 86400000);
+  if (days < 0) return { text: "Overdue · " + fmtDay(due), late: true };
+  if (days === 0) return { text: "Due today", late: true };
+  if (days === 1) return { text: "Tomorrow", late: false };
+  return { text: fmtDay(due), late: false };
+}
+// A follow-up row: on Home with the provider and a Call button; on their page without
+function todoRow(f, onHome = true) {
+  const d = dueLabel(f.due), p = providers.find((x) => x.id === f.providerId);
+  const who = p ? p.name : f.provider;
+  const back = onHome && callBackFor(f.providerId, f.provider);
+  const target = back && (back.providerId ? `data-call="${esc(back.providerId)}"` : `data-call-number="${esc(back.number)}"`);
+  return `<div class="row"><button class="row-main" data-open-followup="${esc(f.id)}">
+      <span class="me sm${d.late ? " late" : ""}" aria-hidden="true">${ICON.flag}</span>
+      <span class="text"><span class="title strong one-line">${esc(f.note)}</span>
+        <span class="subtitle one-line"><span class="${d.late ? "missing" : ""}">${esc(d.text)}</span>${onHome && who ? " · " + esc(who) : ""}</span></span></button>
+      ${back ? `<button class="pill${d.late ? "" : " quiet"}" ${target} aria-label="Call ${esc(who)}">${ICON.phone}Call</button>` : ""}</div>`;
+}
+function renderTodo() {
+  const list = [...followups].sort((a, b) => a.due - b.due);
+  $("#todoBox").classList.toggle("hidden", !list.length);
+  $("#todo").innerHTML = list.map((f) => todoRow(f)).join("");
+}
+$("#todo").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-call]");
+  if (c) return callProvider(c.dataset.call, c);
+  const n = e.target.closest("[data-call-number]");
+  if (n) return startCall({ number: n.dataset.callNumber }, n);
+  const o = e.target.closest("[data-open-followup]");
+  if (o) openSheet("followup:" + o.dataset.openFollowup);
+});
+let followupDraft = null; // New Follow-up, filled in by whoever opened it
+let providerDraft = {};   // New Provider, filled in by whoever opened it (Save as provider: the number)
+function newProvider(prefill = {}) {
+  providerDraft = prefill;
+  openSheet("provider:new");
+  if (prefill.phone) { const n = $("#pName"); if (n) n.focus(); } // the number's there: name them
+}
+const FORM_SHEETS = ["provider", "followup", "numbers", "appt-new", "details", "restore"]; // sheets you type into
+let shownDay = 0;         // the day To do's labels were drawn for
+function newFollowup(prefill = {}) {
+  followupDraft = { note: "", due: startOfDay(Date.now() + 86400000) + 9 * 3600000, providerId: "", provider: "", ref: "", recapId: "", ...prefill };
+  openSheet("followup:new");
+}
+// Remind me: a Calendar event at 9 AM on the due date, with an alert
+function icsFollowup(f) {
+  const p = providers.find((x) => x.id === f.providerId);
+  const notes = [p ? p.name : f.provider, p && p.phone, f.ref && "Ref " + f.ref].filter(Boolean).join("\n");
+  return icsFile(["BEGIN:VEVENT", `UID:fu-${f.id}@callcopilot`, `DTSTAMP:${icsTime(Date.now())}`, `DTSTART:${icsTime(f.due)}`,
+    `DTEND:${icsTime(f.due + 15 * 60000)}`, `SUMMARY:${icsText("Follow up: " + f.note)}`, notes ? `DESCRIPTION:${icsText(notes)}` : "",
+    "BEGIN:VALARM", "TRIGGER:PT0M", "ACTION:DISPLAY", "DESCRIPTION:Follow up", "END:VALARM", "END:VEVENT"]);
+}
+function saveFollowup() {
+  const note = $("#fNote").value.trim(), date = $("#fDate").value, pid = $("#fProvider").value;
+  if (!note || !date) return toast("Add a note and a date", true);
+  const id = sheetKind.slice("followup:".length), isNew = id === "new";
+  const base = isNew ? followupDraft : followups.find((x) => x.id === id);
+  const p = providers.find((x) => x.id === pid);
+  const f = { ...base, id: isNew ? newId() : id, note: note.slice(0, 200), due: new Date(`${date}T09:00`).getTime(),
+    providerId: p ? p.id : "", provider: p ? p.name : providers.some((x) => x.id === base.providerId) ? "" : base.provider || "" };
+  followups = isNew ? [...followups, f] : followups.map((x) => (x.id === id ? f : x));
+  store.set("followups", followups);
+  const r = f.recapId && recaps.find((x) => x.id === f.recapId);
+  if (r && !r.suggestDismissed) { r.suggestDismissed = true; store.set("recaps", recaps); } // suggested once
+  closeSheet(); renderTodo(); refreshProviderPage(); toast(isNew ? "Added to To do" : "Saved");
+}
+function doneFollowup() {
+  const id = sheetKind.slice("followup:".length);
+  followups = followups.filter((x) => x.id !== id);
+  store.set("followups", followups);
+  closeSheet(); renderTodo(); refreshProviderPage(); toast("Done");
+}
+// What a recap suggests: a date from what was said, and a note
+function noteFor(r) {
+  const ref = (r.refs || [])[0];
+  if (!ref) return r.provider && r.provider !== "Phone call" ? `Call ${r.provider} back` : "Call them back";
+  return /claim/i.test(`${r.summary} ${(r.times || []).join(" ")}`) ? `Check claim ${ref}` : `Follow up on ${ref}`;
+}
+const recapProviderId = (r) => r.providerId || (providers.find((p) => p.name === r.provider) || {}).id || "";
+function suggestionFor(r) {
+  const s = followupDate(r.summary, r.at) || followupDate((r.times || []).join(". "), r.at);
+  return s && s.due >= startOfDay(Date.now()) ? { ...s, note: noteFor(r) } : null; // not a day that's already gone
+}
+function fromRecap(r, s) {
+  return { providerId: recapProviderId(r), provider: r.provider, note: s ? s.note : noteFor(r), ref: (r.refs || [])[0] || "", recapId: r.id, ...(s ? { due: s.due } : {}) };
+}
+
+/* ---------- a provider's page ---------- */
+function openProvider(id) { currentProvider = id; go("provider"); }
+function refreshProviderPage() { if (view === "provider") renderProviderPage(); }
+// A provider's recaps: by id, or by name for older ones
+const recapsFor = (p) => recaps.filter((r) => (r.providerId ? r.providerId === p.id : r.provider === p.name));
+function latestRef(p) {
+  const r = p && recapsFor(p).filter((x) => (x.refs || [])[0]).sort((a, b) => b.at - a.at)[0];
+  return r ? { ref: r.refs[0], at: r.at } : null;
+}
+function renderProviderPage() {
+  const p = providers.find((x) => x.id === currentProvider);
+  if (!p) { $("#providerBody").innerHTML = ""; return; }
+  const nums = p.numbers || [];
+  const todo = followups.filter((f) => f.providerId === p.id).sort((a, b) => a.due - b.due);
+  const calls = recapsFor(p).sort((a, b) => b.at - a.at);
+  const appts2 = upcoming().filter((a) => (a.providerId ? a.providerId === p.id : a.provider === p.name));
+  $("#providerBody").innerHTML = `
+    <div class="phead"><span class="avatar" style="--c:${colorOf(p.type)}" aria-hidden="true">${esc(initials(p.name) || "?")}</span>
+      <h1 class="pname">${esc(p.name)}</h1><span class="subtitle">${esc(p.type)} · ${esc(p.phone)}</span>
+      ${p.address ? `<a class="paddr" href="https://maps.apple.com/?q=${esc(encodeURIComponent(`${p.name}, ${p.address}`))}">${esc(p.address)}</a>` : ""}</div>
+    <div class="pactions">
+      <button class="pact main" data-call="${esc(p.id)}">${ICON.phone}Call</button>
+      <button class="pact" data-new-followup>${ICON.flag}Follow-up</button>
+      <button class="pact" data-new-appt>${ICON.cal}Appointment</button>
+    </div>
+    <h2 class="h">Your numbers here</h2>
+    <div class="rows">${nums.map((n) => `<button class="row" data-edit-numbers><span class="text"><span class="subtitle">${esc(n.label)}</span>
+      <span class="title strong">${esc(n.value)}</span></span></button>`).join("")}
+      <button class="row link" data-edit-numbers>${nums.length ? "Change your numbers" : "＋ Add a number"}</button></div>
+    <p class="footnote" style="margin-left:4px">Like a patient or account number. I can say these when you call ${esc(p.name)}.</p>
+    ${todo.length ? `<h2 class="h">To do</h2><div class="rows with-icon">${todo.map((f) => todoRow(f, false)).join("")}</div>` : ""}
+    ${calls.length ? `<h2 class="h">Calls</h2><div class="rows">${calls.map((r) => `<button class="row" data-open-recap="${esc(r.id)}">
+      <span class="text"><span class="title one-line">${esc(shortDate(r.at))} · ${esc(recapLine(r))}</span>
+      ${(r.refs || [])[0] ? `<span class="subtitle">Ref ${esc(r.refs[0])}</span>` : ""}</span>${ICON.chevron}</button>`).join("")}</div>` : ""}
+    ${appts2.length ? `<h2 class="h">Coming up</h2><div class="stack">${appts2.map(apptCard).join("")}</div>` : ""}`;
+}
+$("#providerBody").addEventListener("click", (e) => {
+  const t = (sel) => e.target.closest(sel);
+  const p = providers.find((x) => x.id === currentProvider);
+  if (!p) return;
+  const c = t("[data-call]");
+  if (c) return callProvider(p.id, c);
+  if (t("[data-new-followup]")) return newFollowup({ providerId: p.id, provider: p.name });
+  if (t("[data-new-appt]")) return openSheet("appt-new:" + p.id);
+  if (t("[data-edit-numbers]")) return openSheet("numbers:" + p.id);
+  const f = t("[data-open-followup]");
+  if (f) return openSheet("followup:" + f.dataset.openFollowup);
+  const r = t("[data-open-recap]");
+  if (r) return openSheet("recap:" + r.dataset.openRecap);
+  const a = t("[data-open-appt]");
+  if (a) return openSheet("appt:" + a.dataset.openAppt);
+});
+$("#editProviderBtn").onclick = () => openSheet("provider:" + currentProvider);
+let draftNumbers = null; // Your numbers while their sheet is open
+function readNumbers() {
+  if (!draftNumbers) return;
+  draftNumbers = draftNumbers.map((n, i) => {
+    const l = $("#n_label_" + i), v = $("#n_value_" + i);
+    return { id: n.id, label: l ? l.value : n.label, value: v ? v.value : n.value };
+  });
+}
+function saveNumbers() {
+  readNumbers();
+  if (draftNumbers.some((n) => !n.label.trim() !== !n.value.trim())) return toast("Give each number a label and a value", true);
+  const id = sheetKind.slice("numbers:".length);
+  const numbers = draftNumbers.map((n) => ({ id: n.id, label: n.label.trim().slice(0, 40), value: n.value.trim().slice(0, 200) }))
+    .filter((n) => n.label && n.value).slice(0, 5);
+  providers = providers.map((p) => (p.id === id ? { ...p, numbers } : p));
+  store.set("providers", providers);
+  closeSheet(); renderProviderPage(); dropMissingPicks(); toast("Saved");
+}
+function saveNewAppt() {
+  const w = sheetKind === "appt-new:" && $("#aWith"); // from the Appointments tab: the one picked
+  const p = providers.find((x) => "appt-new:" + x.id === sheetKind) || (w && providers.find((x) => x.id === w.value));
+  const date = $("#aDate").value, time = $("#aTime").value || "09:00", ref = $("#aRef").value.trim();
+  if (!p) return;
+  if (!date) return toast("Pick a date", true);
+  appts.push({ id: newId(), provider: p.name, providerId: p.id, when: new Date(`${date}T${time}`).getTime(), ...(ref ? { ref: ref.slice(0, 40) } : {}) });
+  store.set("appts", appts);
+  closeSheet(); renderAppts(); refreshProviderPage(); toast("Added to Appointments");
+}
+
+$("#settingsBtn").onclick = () => openSheet("settings");
+$("#meBtn").onclick = () => openSheet("details");
+
+/* ---------- sheets ---------- */
+function openSheet(kind) {
+  sheetKind = kind; armed = ""; draftNumbers = null; sheetDirty = false;
+  clearTimeout(placeT);
+  if (kind.startsWith("provider:")) Object.assign(place, PLACE_START);
+  if (kind === "details") draft = { ...Object.fromEntries(DETAIL_FIELDS.map(([k]) => [k, detail(k)])), custom: customs().map((c) => ({ ...c })) };
+  renderSheet();
+  const title = $("#sheetTitle"); // VoiceOver moves into the sheet
+  if (title && title.focus) { title.setAttribute && title.setAttribute("tabindex", "-1"); title.focus(); }
+}
+// iPhone's keyboard covers the bottom of the page without making it shorter: keep sheets in the part you can see,
+// so a long list (search results) scrolls above the keyboard instead of under it
+function fitSheets() {
+  const vv = window.visualViewport, w = $("#sheetWrap");
+  if (!vv || !w) return;
+  w.style.top = Math.round(vv.offsetTop) + "px"; w.style.height = Math.round(vv.height) + "px"; w.style.bottom = "auto";
+}
+if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitSheets); window.visualViewport.addEventListener("scroll", fitSheets); }
+function closeSheet() { clearTimeout(placeT); sheetDirty = false; sheetKind = ""; armed = ""; draft = null; draftNumbers = null; pendingRestore = null; providerDraft = {}; renderSheet(); }
+function sheetHead(title, left, right) {
+  return `<div class="grabber" aria-hidden="true"></div>
+    <div class="sheet-head">${left || "<span></span>"}<h2 id="sheetTitle">${esc(title)}</h2>${right || "<span></span>"}</div>`;
+}
+const CANCEL = `<button class="nav-btn" data-sheet-close>Cancel</button>`;
+const DONE = `<button class="nav-btn strong" data-sheet-close>Done</button>`;
+// Delete always takes two taps: the first one asks
+function deleteBtn(kind, id, label) {
+  return `<button id="deleteBtn" class="btn danger" data-delete data-label="${esc(label)}">${esc(label)}</button>`;
+}
+// Under Play AI notice: what it says, or when it last played
+function noticeSub() {
+  const ago = S.call && S.call.noticeAgo != null ? S.call.noticeAgo : null;
+  return ago == null ? `“${noticeText()}”` : ago < 60 ? "Played to everyone just now" : `Played to everyone ${Math.floor(ago / 60)} min ago`;
+}
+const refreshNotice = () => { const el = sheetKind === "say" && $("#noticeSub"); if (el) el.textContent = noticeSub(); }; // each check-in, while it's open
+const SHEETS = {
+  provider(id) {
+    const isNew = id === "new";
+    const p = isNew ? { name: "", phone: "", address: "", type: "Primary care", ...providerDraft } : providers.find((x) => x.id === id);
+    if (!p) return null;
+    // Adding: search by name first ("mass eye and ear", "dr sarah cohen"); typing it in stays below
+    const search = isNew ? `
+      <div class="rows"><label class="row search-row">${ICON.search}
+        <input id="pSearch" type="search" placeholder="Search a doctor, clinic, or hospital" autocomplete="off" enterkeyhint="search" maxlength="80"
+          aria-label="Search a doctor, clinic, or hospital" value="${esc(place.query)}"></label></div>
+      <div id="pResults">${placeResultsHTML()}</div>
+      <h2 class="caps">Or type it in</h2>` : "";
+    return sheetHead(isNew ? "New Provider" : "Edit Provider", CANCEL, `<button class="nav-btn strong" data-save-provider>${isNew ? "Add" : "Save"}</button>`) + search + `
+      <div class="rows"${isNew ? "" : ` style="margin-top:14px"`}>
+        <label class="row"><input id="pName" type="text" placeholder="Name" maxlength="60" aria-label="Name" value="${esc(p.name)}" /></label>
+        <label class="row"><input id="pPhone" type="tel" placeholder="Phone number" aria-label="Phone number" value="${esc(p.phone)}" /></label>
+        <label class="row"><input id="pAddress" type="text" placeholder="Address (optional)" maxlength="200" aria-label="Address" value="${esc(p.address || "")}" /></label>
+        <label class="row"><span class="text">Type</span>
+          <select id="pType">${Object.keys(TYPE_COLOR).map((t) => `<option${t === p.type ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      </div>
+      <p id="pNote" class="footnote">${esc(place.note)}</p>` + (isNew ? "" : deleteBtn("provider", id, "Delete Provider"));
+  },
+  appt(id) {
+    const a = appts.find((x) => x.id === id);
+    if (!a) return null;
+    return sheetHead(a.provider, "", DONE) + `
+      <div class="rows">
+        <div class="row"><span class="text">When</span><span class="detail">${esc(fmtDate(a.when))}</span></div>
+        ${a.ref ? `<div class="row"><span class="text">Reference</span><span class="detail">${esc(a.ref)}</span></div>` : ""}
+        <a class="row link" href="${icsLink(a)}" download="appointment.ics">${ICON.calendarPlus}<span class="text">Add to Calendar</span></a>
+      </div>` + deleteBtn("appt", id, "Delete Appointment");
+  },
+  recap(id) {
+    const r = recaps.find((x) => x.id === id);
+    if (!r) return null;
+    const back = callBackFor(recapProviderId(r), r.provider);
+    const row = (k, v) => `<div class="row"><span class="text">${esc(k)}</span><span class="detail">${esc(v)}</span></div>`;
+    // A follow-up from what was said: suggested once, added only with your tap
+    const added = followups.find((f) => f.recapId === r.id);
+    const sug = !added && !r.suggestDismissed && suggestionFor(r);
+    const card = added ? `<div class="card suggest added">Added to To do · ${esc(fmtDay(added.due))}</div>`
+      : sug ? `<div class="card suggest"><div class="title strong">Follow up ${esc(fmtDay(sug.due))}?</div>
+          <div class="title">${esc(sug.note)}</div><div class="from">From “${esc(sug.phrase)}”</div>
+          <div class="acts"><button class="pill" data-add-suggested>Add to To do</button><button class="pill quiet" data-change-suggested>Change</button>
+          <button class="pill plain" data-dismiss-suggested>No thanks</button></div></div>` : "";
+    return sheetHead(r.provider, "", DONE) + card + `
+      ${r.summary ? `<h2 class="caps">Summary</h2><div class="rows"><div class="row"><p class="quote" style="margin:0">${esc(r.summary)}</p></div></div>` : ""}
+      <h2 class="caps">Call</h2><div class="rows">
+        ${row("Date", fmtDate(r.at))}
+        ${r.minutes ? row("Length", minsOf(r.minutes * 60)) : ""}
+        ${r.rep ? row("Spoke with", r.rep) : ""}
+        ${(r.refs || []).map((x) => row("Reference", x)).join("")}
+      </div>
+      ${(r.times || []).length ? `<h2 class="caps">Dates mentioned</h2><div class="rows">
+        ${r.times.map((x) => `<div class="row"><p class="quote" style="margin:0">“${esc(x)}”</p></div>`).join("")}</div>` : ""}
+      <h2 class="caps">Add to Coming up</h2><div class="rows">
+        <label class="row"><span class="text">Date</span><input id="apptDate" type="date" aria-label="Date"></label>
+        <label class="row"><span class="text">Time</span><input id="apptTime" type="time" aria-label="Time"></label>
+        <button class="row link" data-save-appt>Add Appointment</button>
+      </div>
+      <div class="rows" style="margin-top:22px">${back ? `<button class="row link" data-call-recap>${ICON.phone.replace("<svg", '<svg class="icon"')}<span class="text">Call ${esc(callBackName(back))} again</span></button>` : ""}<button class="row link" data-new-followup>＋ Add a follow-up</button></div>` + deleteBtn("recap", id, "Delete Recap");
+  },
+  settings() {
+    return sheetHead("Settings", "", DONE) + `
+      <h2 class="caps">Calls</h2>
+      <div class="rows"><label class="row"><span class="text">AI joins when they pick up</span><input type="checkbox" id="autoAi" class="switch"${autoAi ? " checked" : ""} /></label></div>
+      <p class="footnote">Turn off to save AI minutes while you're on hold. You can add the AI with one tap.</p>
+      <h2 class="caps">Backup</h2>
+      <div class="rows">
+        <button class="row link" data-export>Export Backup</button>
+        <label class="row link">Restore from Backup<input type="file" id="restoreFile" class="vh" accept="application/json,.json" /></label>
+      </div>
+      <p class="footnote">Your providers, appointments, follow-ups, recent calls, and details live only on this phone. Export a backup before you switch phones or remove the app. It includes your details, so keep it somewhere private.</p>
+      <div class="rows" style="margin-top:22px"><button class="row link" data-lock>Lock App</button></div>`;
+  },
+  followup(id) {
+    const isNew = id === "new";
+    const f = isNew ? followupDraft : followups.find((x) => x.id === id);
+    if (!f) return null;
+    const p = providers.find((x) => x.id === f.providerId);
+    const back = callBackFor(f.providerId, f.provider);
+    const opts = [`<option value="">${esc(!p && f.provider ? f.provider : "None")}</option>`,
+      ...providers.map((x) => `<option value="${esc(x.id)}"${x.id === f.providerId ? " selected" : ""}>${esc(x.name)}</option>`)].join("");
+    return sheetHead(isNew ? "New Follow-up" : "Follow-up", CANCEL, `<button class="nav-btn strong" data-save-followup>${isNew ? "Add" : "Save"}</button>`) + `
+      <div class="rows">
+        <label class="row"><input id="fNote" type="text" placeholder="What to follow up on" maxlength="200" aria-label="What to follow up on" value="${esc(f.note)}"></label>
+        <label class="row"><span class="text">Date</span><input id="fDate" type="date" aria-label="Date" value="${ymd(f.due)}"></label>
+        <label class="row"><span class="text">Provider</span><select id="fProvider">${opts}</select></label>
+      </div>` + (isNew ? "" : `
+      <div class="rows" style="margin-top:22px">
+        <a id="remindLink" class="row link" href="${icsFollowup(f)}" download="follow-up.ics">${ICON.calendarPlus}<span class="text">Remind me</span></a>
+        ${back ? `<button class="row link" data-call-followup>${ICON.phone.replace("<svg", '<svg class="icon"')}<span class="text">Call ${esc(callBackName(back))}</span></button>` : ""}
+      </div>
+      <p class="footnote">Remind me adds it to your iPhone's Calendar, with an alert at 9 AM that day.</p>
+      <button class="btn" style="margin-top:22px" data-done-followup>Done</button>`);
+  },
+  numbers(id) {
+    const p = providers.find((x) => x.id === id);
+    if (!p) return null;
+    if (!draftNumbers) draftNumbers = (p.numbers || []).map((n) => ({ ...n }));
+    const rows = draftNumbers.map((n, i) => `<div class="row">
+        <button class="minus" data-remove-number="${i}" aria-label="Remove ${esc(n.label || "this number")}">${ICON.minus}</button>
+        <input id="n_label_${i}" class="c-label" type="text" value="${esc(n.label)}" placeholder="Label" maxlength="40" aria-label="Label of number ${i + 1}">
+        <input id="n_value_${i}" type="text" value="${esc(n.value)}" placeholder="Number" maxlength="200" aria-label="Number ${i + 1}"></div>`).join("");
+    const add = draftNumbers.length < 5
+      ? `<button class="row link" data-add-number><span class="add-icon">${ICON.plus}</span><span class="text">Add a number</span></button>` : "";
+    return sheetHead("Your numbers", CANCEL, `<button class="nav-btn strong" data-save-numbers>Save</button>`) + `
+      <h2 class="caps">At ${esc(p.name)}</h2><div class="rows">${rows}${add}</div>
+      <p class="footnote">Like “Patient ID: 448812”. On calls to ${esc(p.name)}, I can say them; numbers are said one character at a time.</p>`;
+  },
+  // From a provider's page it's with them; from the Appointments tab (no id) you pick who
+  "appt-new"(id) {
+    const p = providers.find((x) => x.id === id);
+    if (id && !p) return null;
+    const add = (on) => `<button class="nav-btn strong" data-save-new-appt${on ? "" : " disabled"}>Add</button>`;
+    if (!p && !providers.length) return sheetHead("New Appointment", CANCEL, add(false)) + `<p class="footnote" style="margin-top:14px">Add a provider on Home first.</p>`;
+    return sheetHead("New Appointment", CANCEL, add(true)) + (p ? `
+      <h2 class="caps">With ${esc(p.name)}</h2><div class="rows">` : `
+      <div class="rows">
+        <label class="row"><span class="text">With</span><select id="aWith" aria-label="With">${providers.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></label>`) + `
+        <label class="row"><span class="text">Date</span><input id="aDate" type="date" aria-label="Date"></label>
+        <label class="row"><span class="text">Time</span><input id="aTime" type="time" value="09:00" aria-label="Time"></label>
+        <label class="row"><input id="aRef" type="text" placeholder="Reference (if they gave one)" maxlength="40" aria-label="Reference"></label>
+      </div>`;
+  },
+  details: () => detailsSheet(),
+  restore: () => (pendingRestore ? restoreSheet() : null),
+  transcript() {
+    return sheetHead("Transcript", "", DONE) + `<div id="txList" class="rows" style="margin-top:14px"></div>
+      <p class="footnote">Only the latest call. Kept until your next call, and not saved on this phone.</p>`;
+  },
+  say() {
+    const n = myFirst();
+    const line = (attrs, title, sub = "", subId = "") => `<button class="row" ${attrs}><span class="speak" aria-hidden="true">${ICON.speaker}</span>
+      <span class="text"><span class="title">${title}</span>${sub ? `<span class="subtitle"${subId ? ` id="${subId}"` : ""}>${esc(sub)}</span>` : ""}</span></button>`;
+    return sheetHead("Say", "", DONE) + `
+      <div class="rows">
+        ${line("data-notice", "Play AI notice", noticeSub(), "noticeSub")}
+        ${line(`data-extra="intro"`, "Introduce me")}
+        ${line(`data-extra="hold"`, "“One moment, please”")}
+        ${line(`data-extra="bar"`, `“${n ? esc(n) + " will answer that" : "The caller will answer that"}”`)}
+        ${line(`data-extra="repeat"`, "“Can you repeat that?”")}
+        <div class="row">
+          <input id="custom" type="text" placeholder="Type anything to say" maxlength="300" aria-label="Type anything to say" />
+          <button id="sayCustom" class="send" aria-label="Say it">${ICON.up}</button>
+        </div>
+      </div>
+      <p class="footnote">I say these right away, to everyone on the call.</p>`;
+  },
+};
+function renderSheet() {
+  $("#sheetWrap").classList.toggle("hidden", !sheetKind);
+  document.body.classList.toggle("sheet-open", Boolean(sheetKind));
+  if (!sheetKind) { $("#sheet").innerHTML = ""; return; }
+  const [kind, id] = sheetKind.split(/:(.*)/);
+  const html = SHEETS[kind] ? SHEETS[kind](id) : null;
+  if (html == null) { sheetKind = ""; return renderSheet(); } // what it was about is gone
+  $("#sheet").innerHTML = html;
+  fitSheets();
+  wireSheet();
+  if (kind === "transcript") { renderTranscript(); $("#sheet").scrollTop = $("#sheet").scrollHeight; } // open at the newest line
+}
+// Fields inside a sheet get their own listeners each time it's drawn (the elements are new)
+function wireSheet() {
+  const f = $("#restoreFile"); if (f) f.addEventListener("change", onRestoreFile);
+  const ps = $("#pSearch");
+  if (ps && sheetKind === "provider:new") {
+    ps.addEventListener("input", onPlaceInput);
+    ps.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault && e.preventDefault(); searchPlaces(); } });
+  }
+  // Remind me uses the note and date as they are now, saved or not
+  const rl = $("#remindLink"), fu = followups.find((x) => "followup:" + x.id === sheetKind);
+  if (rl && fu) {
+    const update = () => {
+      const date = $("#fDate").value;
+      if (date) rl.href = icsFollowup({ ...fu, note: $("#fNote").value.trim() || fu.note, due: new Date(`${date}T09:00`).getTime() });
+    };
+    $("#fNote").addEventListener("input", update);
+    $("#fDate").addEventListener("change", update);
+  }
+  const s = $("#sayCustom"); if (s) s.onclick = sayCustom;
+  const c = $("#custom"); if (c) c.addEventListener("keydown", onCustomKey);
+}
+$("#sheetWrap").addEventListener("click", (e) => {
+  const t = (s) => e.target.closest(s);
+  if (t("[data-sheet-close]")) return closeSheet();
+  // Tapping outside (often just to put the keyboard away) doesn't throw away what you typed
+  if (t("[data-scrim]")) return sheetDirty ? toast("Tap Save to keep your changes, or Cancel.") : closeSheet();
+  if (t("[data-remove-custom]") || t("[data-clear-date]") || t("[data-remove-number]") || t("[data-pick-place]")) sheetDirty = true;
+  if (t("[data-delete]")) { const [kind, id] = sheetKind.split(/:(.*)/); return deleteTap(kind, id); }
+  if (t("[data-restore]") && pendingRestore) return applyRestore();
+  if (t("[data-save-details]")) return saveDetails();
+  const cd = t("[data-clear-date]");
+  if (cd) { readDraft(); draft[cd.dataset.clearDate] = ""; return renderSheet(); }
+  if (t("[data-add-custom]")) { readDraft(); draft.custom.push({ id: newId(), label: "", value: "" }); return renderSheet(); }
+  const rm = t("[data-remove-custom]");
+  if (rm) { readDraft(); draft.custom.splice(Number(rm.dataset.removeCustom), 1); return renderSheet(); }
+  if (t("[data-save-provider]")) return saveProvider();
+  const pp = t("[data-pick-place]");
+  if (pp) return pickPlace(Number(pp.dataset.pickPlace));
+  if (t("[data-show-places]")) { place.picked = -1; return showPlaces(); }
+  if (t("[data-save-followup]")) return saveFollowup();
+  if (t("[data-done-followup]")) return doneFollowup();
+  if (t("[data-call-followup]")) {
+    const f = followups.find((x) => "followup:" + x.id === sheetKind), back = f && callBackFor(f.providerId, f.provider);
+    closeSheet();
+    return back && startCall(back);
+  }
+  if (t("[data-call-recap]")) {
+    const r = recaps.find((x) => "recap:" + x.id === sheetKind), back = r && callBackFor(recapProviderId(r), r.provider);
+    closeSheet();
+    return back && startCall(back);
+  }
+  if (sheetKind.startsWith("recap:") && (t("[data-add-suggested]") || t("[data-change-suggested]") || t("[data-dismiss-suggested]") || t("[data-new-followup]"))) {
+    const r = recaps.find((x) => "recap:" + x.id === sheetKind);
+    if (!r) return;
+    if (t("[data-new-followup]")) return newFollowup(fromRecap(r));
+    const s = suggestionFor(r);
+    if (t("[data-change-suggested]")) return newFollowup(fromRecap(r, s));
+    r.suggestDismissed = true; // suggested once: added or not, it doesn't come back
+    if (t("[data-add-suggested]") && s) {
+      followups = [...followups, { id: newId(), ...fromRecap(r, s), due: s.due }];
+      store.set("followups", followups);
+      renderTodo(); refreshProviderPage(); toast("Added to To do");
+    }
+    store.set("recaps", recaps);
+    const date = $("#apptDate").value, time = $("#apptTime").value; // typed, not saved yet
+    renderSheet();
+    $("#apptDate").value = date; $("#apptTime").value = time;
+    return;
+  }
+  if (t("[data-add-number]")) { readNumbers(); draftNumbers.push({ id: newId(), label: "", value: "" }); return renderSheet(); }
+  const rn = t("[data-remove-number]");
+  if (rn) { readNumbers(); draftNumbers.splice(Number(rn.dataset.removeNumber), 1); return renderSheet(); }
+  if (t("[data-save-numbers]")) return saveNumbers();
+  if (t("[data-save-new-appt]")) return saveNewAppt();
+  if (t("[data-save-appt]")) return saveAppt();
+  if (t("[data-export]")) return exportBackup().catch((err) => toast("Couldn't export: " + err.message, true));
+  if (t("[data-lock]")) return lock();
+  if (t("[data-notice]")) return playNotice();
+  const x = t("[data-extra]");
+  if (x) return give({ extra: x.dataset.extra, details: myDetails }, x);
+});
+$("#sheetWrap").addEventListener("change", (e) => {
+  if (e.target.id === "autoAi") { autoAi = e.target.checked; store.set("autoAi", autoAi); }
+  markChanged(e);
+});
+$("#sheetWrap").addEventListener("input", markChanged);
+function markChanged(e) { if (FORM_SHEETS.includes(sheetKind.split(":")[0]) && e.target.id !== "pSearch") sheetDirty = true; }
+
+function deleteTap(kind, id) {
+  const key = `${kind}:${id}`, btn = $("#deleteBtn");
+  clearTimeout(armedT);
+  if (armed !== key) {
+    // Changed in place (not redrawn), so anything typed in the sheet stays
+    armed = key;
+    btn.textContent = "Tap again to delete"; btn.classList.add("armed");
+    armedT = setTimeout(() => {
+      armed = "";
+      const b = $("#deleteBtn");
+      if (b && sheetKind === key) { b.textContent = b.dataset.label; b.classList.remove("armed"); }
+    }, 4000);
+    return;
+  }
+  armed = "";
+  const lists = {
+    provider: ["providers", () => providers, (v) => (providers = v)],
+    appt: ["appts", () => appts, (v) => (appts = v)],
+    recap: ["recaps", () => recaps, (v) => (recaps = v)],
+  };
+  const [key2, get, set] = lists[kind];
+  set(get().filter((x) => x.id !== id));
+  store.set(key2, get());
+  closeSheet();
+  if (kind === "provider" && view === "provider" && currentProvider === id) go("home"); // their page is gone
+  renderHome(); dropMissingPicks(); toast("Deleted");
+}
+// Provider search (New Provider): results come from the server (Google Places, or the free NPI Registry)
+const placeSource = () => (place.source === "google" ? "Google" : "the provider registry");
+function placeResultsHTML() {
+  // While the next search runs, the last list stays (dimmed), so the sheet doesn't collapse and jump
+  const searching = place.status === "searching";
+  if (searching && !place.results.length) return `<p class="footnote">Searching…</p>`;
+  if (place.status && !searching) return `<p class="footnote missing">${esc(place.status)}</p>`;
+  if (place.query.trim().length < 2) return "";
+  const warning = place.warning && !searching ? `<p class="footnote missing">${esc(place.warning)}</p>` : "";
+  if (!place.results.length) return warning + `<p class="footnote">No matches. Try just the name, or a kind and a town (“dentist quincy”), or type it in below.</p>`;
+  // Once you pick one, only it stays: the filled-in form below is what matters now
+  const shown = place.picked >= 0 && !searching ? [place.picked] : place.results.map((_, i) => i);
+  return warning + `<p class="footnote">${searching ? "Searching…" : `From ${placeSource()}`}</p><div class="rows${searching ? " stale" : ""}">${shown.map((i) => {
+    const r = place.results[i];
+    return `<button class="row" data-pick-place="${i}">
+      <span class="text"><span class="title clamp2">${esc(r.name)}</span><span class="subtitle clamp2">${esc(r.address)}</span>
+      ${r.phone ? `<span class="subtitle">${esc(r.phone)}</span>` : ""}${r.note ? `<span class="subtitle">${esc(r.note)}</span>` : ""}</span>
+      <span class="detail" style="font-size:15px">${esc(r.type)}</span>${i === place.picked ? "" : ICON.chevron}</button>`;
+  }).join("")}</div>` + (place.picked >= 0 && !searching && place.results.length > 1 ? `<button class="link-row" data-show-places>Show all ${place.results.length}</button>` : "");
+}
+const showPlaces = () => { const box = $("#pResults"); if (box && sheetKind === "provider:new") box.innerHTML = placeResultsHTML(); };
+// Where you are, to search near you: your address after the street ("Boston, MA 02118"), or with no commas, its state and ZIP
+const nearMe = (address = detail("address")) => {
+  const a = address.trim();
+  return (a.includes(",") ? a.split(",").slice(1).join(",") : (a.match(/(\b[a-z]{2}\s+)?\b\d{5}(-\d{4})?\s*$/i) || [""])[0]).trim().slice(0, 80);
+};
+function onPlaceInput(e) {
+  place.query = e.target.value; place.status = ""; place.picked = -1;
+  clearTimeout(placeT);
+  const q = place.query.trim();
+  if (q.length < 2) { place.results = []; place.searched = ""; return showPlaces(); }
+  if (q === place.searched) return showPlaces(); // a space at the end: the same search
+  if (q === place.inflight) { place.status = "searching"; return showPlaces(); } // already on its way
+  placeT = setTimeout(searchPlaces, 400); // after you stop typing
+}
+async function searchPlaces() {
+  clearTimeout(placeT);
+  const q = place.query.trim();
+  if (q.length < 2 || q === place.searched || q === place.inflight) return; // already here, or on its way
+  place.status = "searching"; place.inflight = q; showPlaces();
+  try {
+    const r = await api("/api/places", { q, near: nearMe() }); // POST: what you search for stays out of request logs
+    if (q !== place.query.trim()) return; // you've typed more since
+    Object.assign(place, { results: r.results || [], source: r.source, warning: r.warning || "", status: "", searched: q, picked: -1 });
+  } catch (err) {
+    if (q === place.query.trim()) place.status = err.message;
+  } finally {
+    if (place.inflight === q) place.inflight = "";
+  }
+  showPlaces();
+}
+function pickPlace(i) {
+  const r = place.results[i];
+  if (!r) return;
+  $("#pName").value = r.name; if (!providerDraft.phone) $("#pPhone").value = r.phone; // Save as provider: the number you dialed stays
+  $("#pAddress").value = r.address;
+  $("#pType").value = isType(r.type) ? r.type : "Other";
+  place.picked = i; place.filled = r; showPlaces();
+  place.note = `Filled in from ${placeSource()}. Check it before you add.`;
+  $("#pNote").textContent = place.note;
+  // The list just folded to one row: scroll the sheet (not the page behind it) to that row, the form right under it
+  const sheet = $("#sheet"), box = $("#pResults");
+  if (sheet.scrollTo) sheet.scrollTo({ top: Math.max(0, (box.offsetTop || 0) - 64), behavior: "smooth" });
+  if (!r.phone && r.placeId && !r.looking) placePhone(r);
+}
+// Google's search leaves out phone numbers (that keeps it free): this one's, now that you picked it
+async function placePhone(r) {
+  const still = () => sheetKind === "provider:new" && place.filled === r; // the form still holds this place
+  $("#pPhone").placeholder = "Getting the phone number…";
+  let note = "";
+  r.looking = true;
+  try {
+    r.phone = (await api("/api/place-phone", { id: r.placeId })).phone || "";
+    if (!r.phone) note = "Filled in from Google, which has no phone number for it. Type it in.";
+    else if (still() && !$("#pPhone").value.trim()) $("#pPhone").value = r.phone; // not over one you typed meanwhile
+  } catch (err) {
+    note = err.message;
+  } finally {
+    r.looking = false;
+  }
+  if (sheetKind === "provider:new") $("#pPhone").placeholder = "Phone number";
+  if (note && still()) { place.note = note; $("#pNote").textContent = note; }
+}
+function saveProvider() {
+  const name = $("#pName").value.trim(), phone = $("#pPhone").value.trim(), type = isType($("#pType").value) ? $("#pType").value : "Other";
+  const address = $("#pAddress").value.trim().slice(0, 200);
+  if (!name || (phone.replace(/\D/g, "").length < 10 && !dialable(phone))) return toast("Add a name and a full phone number", true);
+  const id = sheetKind.slice("provider:".length);
+  const savedId = id === "new" ? Date.now().toString(36) : id;
+  if (id === "new") providers.push({ id: savedId, name, phone, type, ...(address ? { address } : {}), numbers: [] });
+  else {
+    const old = providers.find((p) => p.id === id);
+    providers = providers.map((p) => (p.id === id ? { ...p, name, phone, type, address } : p));
+    if (old && old.name !== name) {
+      // Older recaps and appointments were theirs by name: tie them to this provider before the name changes
+      const tie = (x) => (!x.providerId && x.provider === old.name ? { ...x, providerId: id } : x);
+      recaps = recaps.map(tie); appts = appts.map(tie);
+    }
+  }
+  // Calls you dialed to this number (no provider yet) become theirs, under their name
+  const dialedNum = providerDraft.phone; // read before closeSheet() clears it: they may have edited the field
+  const theirs = (x) => (!x.providerId && numberIn(x.provider) && (sameNumber(x.provider, phone) || (dialedNum && sameNumber(x.provider, dialedNum))) ? { ...x, providerId: savedId, provider: name } : x);
+  recaps = recaps.map(theirs); appts = appts.map(theirs); followups = followups.map(theirs);
+  store.set("recaps", recaps); store.set("appts", appts); store.set("followups", followups);
+  store.set("providers", providers);
+  closeSheet(); renderProviders(); renderTodo(); renderAppts(); renderRecaps(); renderDial(); refreshProviderPage(); renderCall(); // the ended screen: Call them again
+}
+function saveAppt() {
+  if (!sheetKind.startsWith("recap:")) return;
+  const date = $("#apptDate").value, time = $("#apptTime").value || "09:00";
+  if (!date) return toast("Pick a date", true);
+  const r = recaps.find((x) => "recap:" + x.id === sheetKind);
+  const when = new Date(`${date}T${time}`).getTime();
+  appts.push({ id: Date.now().toString(36), provider: r ? r.provider : "Appointment", when, ref: r && r.refs && r.refs[0],
+    ...(r && recapProviderId(r) ? { providerId: recapProviderId(r) } : {}) });
+  store.set("appts", appts);
+  closeSheet(); renderAppts(); refreshProviderPage(); toast("Added to Appointments");
+}
+
+/* ---------- My Details ---------- */
+const DETAIL_FIELDS = [
+  // key, label, input type, placeholder, autocomplete, section
+  ["name", "Name", "text", "Full name", "name", "About you"],
+  ["dob", "Date of birth", "date", "", "bday", "About you"],
+  ["phone", "Phone", "tel", "(617) 555-0142", "tel", "About you"],
+  ["address", "Address", "text", "Street, city, ZIP", "street-address", "About you"],
+  ["email", "Email", "email", "you@example.com", "email", "About you"],
+  ["insurer", "Insurance", "text", "Blue Cross MA", "off", "Insurance"],
+  ["memberId", "Member ID", "text", "XDH123456789", "off", "Insurance"],
+  ["groupNumber", "Group number", "text", "If your card has one", "off", "Insurance"],
+  ["holderName", "Policy holder", "text", "Only if it's not you", "off", "Insurance"],
+  ["holderDob", "Holder's birthday", "date", "", "off", "Insurance"],
+  ["pharmacy", "Pharmacy", "text", "CVS, 210 Main St, Boston", "off", "Pharmacy"],
+];
+// What's typed in the open sheet, so adding or removing a row doesn't lose it
+function readDraft() {
+  if (!draft) return;
+  for (const [k, , type] of DETAIL_FIELDS) {
+    const el = $("#d_" + k);
+    if (!el) continue;
+    // An empty date picker keeps text it couldn't read; otherwise it's what's picked (or cleared)
+    draft[k] = type === "date" && !el.value && draft[k] && !isoOf(draft[k]) ? draft[k] : el.value;
+  }
+  draft.custom = draft.custom.map((c, i) => {
+    const l = $("#c_label_" + i), v = $("#c_value_" + i);
+    return { id: c.id, label: l ? l.value : c.label, value: v ? v.value : c.value };
+  });
+}
+function detailsSheet() {
+  // Dates come from the iPhone's calendar picker; something typed before that can't be read is kept until you pick one
+  const row = ([k, label, type, ph, auto]) => type === "date"
+    ? `<label class="row"><span class="field-label">${label}</span>
+      <input id="d_${k}" type="date" value="${esc(isoOf(draft[k]))}" max="${ymd(Date.now())}" autocomplete="${auto}" aria-label="${label}"></label>
+      ${draft[k] && !isoOf(draft[k]) ? `<div class="row"><span class="subtitle missing" style="flex:1">Saved as “${esc(draft[k])}”. Pick a date to replace it.</span>
+        <button class="small-btn" data-clear-date="${k}">Clear</button></div>` : ""}`
+    : `<label class="row"><span class="field-label">${label}</span>
+    <input id="d_${k}" type="${type}" value="${esc(draft[k])}" placeholder="${esc(ph)}" autocomplete="${auto}" aria-label="${label}"></label>`;
+  const section = (title, foot = "") => `<h2 class="caps">${title}</h2><div class="rows">
+    ${DETAIL_FIELDS.filter((f) => f[5] === title).map(row).join("")}</div>${foot ? `<p class="footnote">${foot}</p>` : ""}`;
+  const custom = draft.custom.map((c, i) => `<div class="row">
+      <button class="minus" data-remove-custom="${i}" aria-label="Remove ${esc(c.label || "this detail")}">${ICON.minus}</button>
+      <input id="c_label_${i}" class="c-label" type="text" value="${esc(c.label)}" placeholder="Label" maxlength="40" aria-label="Label of detail ${i + 1}">
+      <input id="c_value_${i}" type="text" value="${esc(c.value)}" placeholder="What to say" maxlength="200" aria-label="What to say for detail ${i + 1}"></div>`).join("");
+  const add = draft.custom.length < 10
+    ? `<button class="row link" data-add-custom><span class="add-icon">${ICON.plus}</span><span class="text">Add a detail</span></button>` : "";
+  return sheetHead("My Details", CANCEL, `<button class="nav-btn strong" data-save-details>Save</button>`) +
+    section("About you") +
+    section("Insurance", "Policy holder: only if the plan is in someone else's name.") +
+    section("Pharmacy") +
+    `<h2 class="caps">Your own</h2><div class="rows">${custom}${add}</div>
+    <p class="footnote">Anything else offices ask for, like a patient ID. I say it as “Label: value.”</p>
+    <p class="footnote">Saved on this phone and sent only when you tap Say.</p>`;
+}
+function saveDetails() {
+  readDraft();
+  if (draft.custom.some((c) => !c.label.trim() !== !c.value.trim())) return toast("Give each of your own details a label and a value", true);
+  myDetails = {
+    ...Object.fromEntries(DETAIL_FIELDS.map(([k]) => [k, String(draft[k] || "").trim()])),
+    custom: draft.custom.map((c) => ({ id: c.id, label: c.label.trim().slice(0, 40), value: c.value.trim().slice(0, 200) }))
+      .filter((c) => c.label && c.value).slice(0, 10),
+  };
+  store.set("details", myDetails);
+  closeSheet(); renderMe(); dropMissingPicks(); toast("Details saved");
+}
+
+/* ---------- Backup / Restore ---------- */
+function backupData() {
+  return { app: "call-copilot", version: 1, exportedAt: new Date().toISOString(),
+    providers, appts, recaps, seenRecaps, followups, details: myDetails, autoAi };
+}
+async function exportBackup() {
+  const name = `handled-backup-${new Date().toISOString().slice(0, 10)}.json`; // (the file's format id stays "call-copilot")
+  const blob = new Blob([JSON.stringify(backupData(), null, 2)], { type: "application/json" });
+  const file = new File([blob], name, { type: "application/json" });
+  // iPhone: the share sheet (Save to Files, AirDrop, Mail). Elsewhere: a download.
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: `${APP_NAME} backup` }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+// Only what the app knows how to show, with sane types and sizes
+function parseBackup(text) {
+  let b = null;
+  try { b = JSON.parse(text); } catch (e) {}
+  if (!b || b.app !== "call-copilot" || !Array.isArray(b.providers)) throw new Error(`That file isn't a ${APP_NAME} backup.`);
+  const str = (v, n = 200) => (typeof v === "string" ? v.slice(0, n) : "");
+  const num = (v) => (typeof v === "number" && isFinite(v) ? v : 0);
+  const arr = (v) => (Array.isArray(v) ? v : []);
+  const d = b.details && typeof b.details === "object" ? b.details : {};
+  return {
+    providers: arr(b.providers).filter((p) => p && str(p.id) && str(p.name)).slice(0, 200)
+      .map((p) => ({ id: str(p.id, 40), name: str(p.name, 60), type: isType(p.type) ? p.type : "Other", phone: str(p.phone, 40), address: str(p.address, 200),
+        numbers: arr(p.numbers).filter((n) => n && str(n.label).trim() && str(n.value).trim()).slice(0, 5)
+          .map((n, i) => ({ id: str(n.id, 40) || "n" + i, label: str(n.label, 40), value: str(n.value) })) })),
+    appts: arr(b.appts).filter((a) => a && str(a.id) && num(a.when)).slice(0, 200)
+      .map((a) => ({ id: str(a.id, 40), provider: str(a.provider, 60), when: num(a.when), ref: str(a.ref, 40) || undefined,
+        providerId: str(a.providerId, 40) || undefined })),
+    recaps: arr(b.recaps).filter((r) => r && str(r.id)).slice(0, 50)
+      .map((r) => ({ id: str(r.id, 80), provider: str(r.provider, 60) || "Phone call", at: num(r.at), minutes: num(r.minutes), rep: str(r.rep, 40),
+        summary: str(r.summary, 2000), refs: arr(r.refs).map((x) => str(x, 40)).filter(Boolean).slice(0, 5),
+        times: arr(r.times).map((x) => str(x, 200)).filter(Boolean).slice(0, 3),
+        providerId: str(r.providerId, 40) || undefined, suggestDismissed: r.suggestDismissed === true || undefined,
+        ai: num(r.ai) || undefined, cost: num(r.cost) || undefined })),
+    followups: arr(b.followups).filter((f) => f && str(f.id) && str(f.note).trim() && num(f.due)).slice(0, 200)
+      .map((f) => ({ id: str(f.id, 40), providerId: str(f.providerId, 40), provider: str(f.provider, 60), note: str(f.note),
+        due: num(f.due), ref: str(f.ref, 40), recapId: str(f.recapId, 80) })),
+    seenRecaps: arr(b.seenRecaps).map((x) => str(x, 80)).filter(Boolean),
+    details: {
+      ...Object.fromEntries(DETAIL_FIELDS.map(([k]) => [k, str(d[k])])),
+      custom: arr(d.custom).filter((c) => c && str(c.label).trim() && str(c.value).trim()).slice(0, 10)
+        .map((c, i) => ({ id: str(c.id, 40) || "c" + i, label: str(c.label, 40), value: str(c.value) })),
+    },
+    autoAi: b.autoAi !== false,
+  };
+}
+async function onRestoreFile(e) {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try { pendingRestore = parseBackup(await f.text()); sheetKind = "restore"; renderSheet(); }
+  catch (err) { toast(err.message, true); }
+}
+function restoreSheet() {
+  const b = pendingRestore, n = (x, one, many) => `${x} ${x === 1 ? one : many}`;
+  const hasDetails = DETAIL_FIELDS.some(([k]) => b.details[k]) || b.details.custom.length > 0;
+  return sheetHead("Restore Backup", CANCEL, "") + `
+    <h2 class="caps">In this backup</h2><div class="rows">
+      <div class="row"><span class="text">Providers</span><span class="detail">${b.providers.length}</span></div>
+      <div class="row"><span class="text">Appointments</span><span class="detail">${b.appts.length}</span></div>
+      <div class="row"><span class="text">Recent calls</span><span class="detail">${b.recaps.length}</span></div>
+      <div class="row"><span class="text">Follow-ups</span><span class="detail">${b.followups.length}</span></div>
+      <div class="row"><span class="text">My Details</span><span class="detail">${hasDetails ? "Included" : "None"}</span></div>
+    </div>
+    <p class="footnote">This replaces the ${n(providers.length, "provider", "providers")}, ${n(appts.length, "appointment", "appointments")}, ${n(followups.length, "follow-up", "follow-ups")}, and ${n(recaps.length, "recent call", "recent calls")} on this phone now.</p>
+    <button class="btn danger armed" data-restore>Restore</button>`;
+}
+function applyRestore() {
+  const b = pendingRestore;
+  providers = b.providers; appts = b.appts; recaps = b.recaps; followups = b.followups; myDetails = b.details; autoAi = b.autoAi;
+  seenRecaps = [...new Set([...b.seenRecaps, ...b.recaps.map((r) => r.id)])].slice(-200);
+  Object.entries({ providers, appts, recaps, seenRecaps, followups, details: myDetails, autoAi }).forEach(([k, v]) => store.set(k, v));
+  pendingRestore = null;
+  closeSheet(); renderHome(); dropMissingPicks();
+  toast("Backup restored");
+}
+
+/* ---------- CALL: what's happening (the status card) ---------- */
+const noticeText = () => (myFirst()
+  ? `This call includes an AI assistant for ${myFirst()} and is being transcribed.`
+  : "This call includes an AI assistant and is being transcribed.");
+// What the call screen shows, from the server's state: the status card, and which part goes under it
+// (below: connecting | menu | hold | talk | merged | ended | none)
+function callView(S, { ended = null, name = "" } = {}) {
+  const c = S.call, ph = S.phase || { kind: "" };
+  if (ended && (!c || c.providerDone)) {
+    const recap = ended.ai === false ? "" : " Your recap will be ready in about a minute.";
+    return { tone: "off", icon: "phone", title: "Call ended" + (ended.seconds ? " · " + minsOf(ended.seconds) : ""),
+      sub: sentence(ended.reason || "The call is over") + recap, below: "ended" };
+  }
+  if (!c && !S.live) return { tone: "off", icon: "phone", title: "No call right now", sub: "Start one from Home, or merge me into a regular call.", below: "none" };
+  let v;
+  if (!c) v = { tone: "ok", icon: "wave", title: "Listening on your merged call", sub: "I'll only speak when you tap.", below: "merged" };
+  else {
+    const st = c.status || "";
+    const err = /^(Couldn't|AI notice failed|Connected \()/.test(st) ? st : "";
+    if (/^Ringing/.test(st)) return { tone: "ok", icon: "phone", title: "Answer your phone, then press 1", sub: `Then I'll call ${c.provider}.`, below: "connecting" };
+    if (/^Press 1/.test(st)) return { tone: "ok", icon: "phone", title: "Press 1 on your phone", sub: `Then I'll call ${c.provider}.`, below: "connecting" };
+    if (/^Calling/.test(st)) return { tone: "ok", icon: "phone", title: `Calling ${c.provider}…`, sub: "Waiting for them to pick up.", below: "connecting" };
+    if (c.providerDone) return { tone: "off", icon: "phone", title: "Call ended", sub: st ? sentence(st) : "", below: "ended" };
+    if (c.aiPaused === "hold" && !c.aiOn) v = { tone: "busy", icon: "clock", title: `On hold · ${fmtTimer(ph.seconds || 0)}`, sub: err || "I stepped off to save money. Tap below when someone picks up.", below: "paused" };
+    else if (c.aiPaused === "cap" && !c.aiOn) v = { tone: "off", icon: "wave", title: "Connected · AI is off", sub: err || "I left after an hour, so a long call can't run up a bill. Tap AI to bring me back.", below: "talk" };
+    else if (!c.aiOn && !S.live) v = { tone: "off", icon: "wave", title: "Connected · AI is off", sub: err || "Tap AI to have me listen.", below: "talk" };
+    else if (!S.live) v = { tone: "ok", icon: "wave", title: "Connected · AI joining…", sub: err || "I'll be listening in a moment.", below: "talk" };
+    else if (ph.kind === "menu") v = { tone: "busy", icon: "menu", title: "You're in their phone menu", sub: err || "Tap a choice. I'll press it for you.", below: "menu" };
+    else if (ph.kind === "hold") v = { tone: "busy", icon: "clock", title: `On hold · ${fmtTimer(ph.seconds || 0)}`, sub: err || "I'll step off in a moment to save money.", below: "hold" };
+    else if (ph.kind === "person") v = { tone: "ok", icon: "wave", title: ph.rep ? `${ph.rep} is on the line` : "Someone's on the line", sub: err || "I'm listening. I'll only speak when you tap.", below: "talk" };
+    else v = { tone: "ok", icon: "wave", title: "Connected", sub: err || "I'm listening. I'll only speak when you tap.", below: "talk" };
+  }
+  if (S.sensitive) {
+    v = { ...v, tone: "warn", icon: "alert", title: "They asked for something private",
+      sub: `I won't say it. Answer yourself, or tap Say → “${name ? name + " will answer that" : "The caller will answer that"}.”` };
+  }
+  return v;
+}
+// Sets innerHTML only when it changed (the call screen is drawn every second; a redraw under your finger drops the tap)
+function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
+function renderCall() {
+  const c = S.call;
+  curView = callView(S, { ended, name: myFirst() });
+  const v = curView;
+  $("#callWho").textContent = (c && c.provider) || (ended && ended.provider) || (S.live ? "Merged call" : "");
+  $("#callTimer").textContent = c && c.seconds != null ? "· " + fmtTimer(c.seconds) : "";
+  $("#statusCard").className = "card status " + v.tone;
+  setHTML($("#statusIcon"), ICON[v.icon]);
+  $("#statusTitle").textContent = v.title;
+  $("#statusSub").textContent = v.sub;
+  // VoiceOver hears a new moment, not the hold timer ticking
+  const spoken = `${v.title.replace(/ · [\d:]+$/, "")}. ${v.sub}`;
+  if ($("#statusLive").textContent !== spoken) $("#statusLive").textContent = spoken;
+  const menu = (S.phase && S.phase.menu) || [];
+  setHTML($("#menuGrid"), menu.map((o) => `<button class="mb" data-press="${esc(o.digit)}" aria-label="${esc(o.label)}, press ${esc(o.digit)}"><span>${esc(o.label)}</span><b>${esc(o.digit)}</b></button>`).join(""));
+  $("#lastQuote").textContent = S.lastHeard ? `“${S.lastHeard}”` : "";
+  $("#heard").textContent = S.lastHeard ? `“${S.lastHeard}”` : "Nothing yet. I'm listening, and I'll only speak when you tap.";
+  $("#heard").className = S.lastHeard ? "quote" : "quote waiting";
+  renderEnded();
+  layoutCall();
+  showControls();
+}
+// Which parts of the call screen show: from the status card's moment, and whether they've asked for something
+function layoutCall() {
+  const b = curView.below, c = S.call;
+  const show = (id, on) => $(id).classList.toggle("hidden", !on);
+  const talking = b === "talk" || b === "merged";
+  const menu = (S.phase && S.phase.menu) || [];
+  show("#connectHelp", b === "connecting" && Boolean(c) && /^(Ringing|Press 1)/.test(c.status || ""));
+  show("#menuBox", (b === "menu" || b === "hold" || b === "paused") && menu.length > 0);
+  show("#resumeBtn", b === "paused");
+  // What the call has cost so far (the AI is most of it): "AI 5 min · about $0.90 so far"
+  const cost = c && c.seconds != null && !c.providerDone && typeof c.cost === "number" ? `AI ${Math.round((c.aiSeconds || 0) / 60)} min · about $${c.cost.toFixed(2)} so far` : "";
+  $("#costLine").textContent = cost;
+  show("#costLine", Boolean(cost));
+  show("#lastBox", (b === "menu" || b === "hold") && Boolean(S.lastHeard) && !asked.length);
+  const asking = asked.length > 0 && b !== "ended" && b !== "none";
+  show("#talkBox", talking || asking);
+  show("#askBox", asking);
+  show("#latestBox", talking && !asked.length);
+  show("#endedBox", b === "ended");
+  show("#noCall", b === "none");
+}
+function showControls() {
+  const c = S.call;
+  const on = view === "call" && !ended && Boolean(c || S.live);
+  $("#callCard").classList.toggle("hidden", !on);
+  document.body.classList.toggle("in-call", on);
+  if (!on) { $("#keypad").classList.add("hidden"); return; }
+  const connected = Boolean(c && c.seconds != null && !c.providerDone);
+  // A merged call (the old way) has only Say: your own phone has the rest
+  ["#keysBtn", "#aiBtn", "#hangBtn"].forEach((b) => $(b).classList.toggle("hidden", !c));
+  $("#keysBtn").disabled = !connected;
+  $("#sayBtn").disabled = c ? !connected : false;
+  if (c) {
+    $("#aiBtn").disabled = !connected && !c.aiOn;
+    $("#aiBtn").classList.toggle("on", Boolean(c.aiOn));
+    $("#aiLabel").textContent = c.aiOn ? "AI on" : "AI off";
+    $("#hangLabel").textContent = c.seconds == null ? "Cancel" : "End";
+  }
+}
+
+/* ---------- CALL: your details and Say ---------- */
+// The provider on this one-tap call (the one you called, or the one with that name)
+function onCallWith() {
+  const c = S.call;
+  if (!c || c.providerDone) return null; // their details go when the call does
+  const id = c.providerId || (lastCall && !lastCall.done && lastCall.provider === c.provider ? lastCall.providerId : null);
+  return providers.find((p) => p.id === id) || providers.find((p) => p.name === c.provider) || null;
+}
+// Your details, then (on a call to one of your providers) their last reference and your numbers there, then your own
+function detailKeys() {
+  const p = onCallWith();
+  const theirs = p ? ["reference", ...(p.numbers || []).map((n) => "pnum:" + n.id)] : [];
+  return [...Object.keys(FIELDS), ...theirs, ...customs().map((c) => "custom:" + c.id)];
+}
+const customOf = (k) => customs().find((c) => "custom:" + c.id === k);
+const pnumOf = (k) => { const p = onCallWith(); return p && (p.numbers || []).find((n) => "pnum:" + n.id === k); };
+function labelOf(k) {
+  if (k === "reference") return "Reference number";
+  if (k === "account") return "Account or patient number";
+  if (k.startsWith("pnum:")) return (pnumOf(k) || {}).label || "";
+  if (k.startsWith("custom:")) return (customOf(k) || {}).label || "";
+  return FIELDS[k] || k;
+}
+// When their reference is from: "Sat's call", or "Sep 12 call"
+function tagOf(k) {
+  const r = k === "reference" && latestRef(onCallWith());
+  if (!r) return "";
+  return Date.now() - r.at < 6 * 86400000
+    ? new Date(r.at).toLocaleDateString([], { weekday: "short" }) + "'s call"
+    : new Date(r.at).toLocaleDateString([], { month: "short", day: "numeric" }) + " call";
+}
+function missingText(k) {
+  const p = onCallWith();
+  if (k === "reference") return "No reference number from an earlier call.";
+  if (k === "account" || k.startsWith("pnum:")) return p ? `Not saved yet. Add it on ${p.name}'s page.` : "Not saved yet.";
+  return "Not saved yet. Add it in My Details.";
+}
+// Exactly what will be said for a detail ("" if it isn't saved)
+function valueOf(k) {
+  if (k === "reference") return (latestRef(onCallWith()) || {}).ref || "";
+  if (k === "account") return "";
+  if (k.startsWith("pnum:")) return (pnumOf(k) || {}).value || "";
+  if (k.startsWith("custom:")) return (customOf(k) || {}).value || "";
+  if (k === "insurance") return detail("memberId") ? [detail("insurer"), detail("memberId")].filter(Boolean).join(" · ") : "";
+  if (k === "holder") return detail("holderName") && detail("holderDob") ? `${detail("holderName")} · born ${niceDate(detail("holderDob"))}` : "";
+  if (k === "dob") return niceDate(detail("dob"));
+  if (k === "group") return detail("groupNumber");
+  return detail(k);
+}
+function tickRow(k) {
+  const v = valueOf(k), tag = tagOf(k);
+  const title = `<span class="title">${esc(labelOf(k))}${tag ? `<span class="tag">${esc(tag)}</span>` : ""}</span>`;
+  if (!v) return `<div class="row tick off"><span class="text">${title}
+    <span class="subtitle missing">${esc(missingText(k))}</span></span></div>`;
+  return `<label class="row tick"><input type="checkbox" class="vh" value="${esc(k)}"${picked.has(k) ? " checked" : ""}>
+    <span class="text">${title}<span class="subtitle one-line">${esc(v)}</span></span>
+    <span class="mark" aria-hidden="true">${ICON.ring}${ICON.tickOn}</span></label>`;
+}
+function renderDetails() {
+  const keys = detailKeys();
+  const rest = keys.filter((k) => !asked.includes(k) && valueOf(k));
+  $("#askRows").innerHTML = asked.map(tickRow).join("");
+  $("#moreRows").innerHTML = rest.map(tickRow).join("");
+  $("#moreRows").classList.toggle("hidden", !moreOpen);
+  $("#moreBtn").classList.toggle("hidden", !rest.length);
+  $("#moreBtn").textContent = moreOpen ? "Hide other details" : "＋ Add another detail";
+  const withValue = keys.filter((k) => valueOf(k));
+  $("#chips").innerHTML = withValue.map((k) => `<button class="chip${picked.has(k) ? " on" : ""}" data-chip="${esc(k)}" aria-pressed="${picked.has(k)}">${esc(labelOf(k))}</button>`).join("");
+  $("#chipsEmpty").classList.toggle("hidden", withValue.length > 0);
+  $("#askQuote").textContent = askedText ? `“${askedText}”` : "";
+  updateGive();
+  layoutCall();
+}
+function updateGive() {
+  const n = picked.size, verb = spellAsked ? "Spell" : "Say";
+  const label = giving ? "Saying…" : n === 1 ? `${verb} this one` : n ? `${verb} these ${n}` : "Choose what to say";
+  ["#giveBtn", "#giveBtn2"].forEach((b) => {
+    $(b).textContent = label; $(b).disabled = giving || !n; $(b).classList.toggle("busy", giving);
+  });
+  // The other way: Spell (letter by letter), or Say when they asked to spell it
+  ["#spellBtn", "#spellBtn2"].forEach((b) => { $(b).disabled = giving || !n; $(b).textContent = spellAsked ? "Say" : "Spell"; });
+  $("#askHead").textContent = spellAsked ? "They asked you to spell it" : "They asked";
+}
+function onTick(e) {
+  const i = e.target;
+  if (i.type !== "checkbox") return;
+  i.checked ? picked.add(i.value) : picked.delete(i.value);
+  autoTicked.delete(i.value); // your choice now, either way
+  renderDetails();
+}
+$("#askRows").addEventListener("change", onTick);
+$("#moreRows").addEventListener("change", onTick);
+$("#moreBtn").onclick = () => { moreOpen = !moreOpen; renderDetails(); };
+$("#chips").addEventListener("click", (e) => {
+  const c = e.target.closest("[data-chip]");
+  if (!c) return;
+  const k = c.dataset.chip;
+  picked.has(k) ? picked.delete(k) : picked.add(k);
+  autoTicked.delete(k);
+  renderDetails();
+});
+// A new question: uncheck what the last one checked that isn't asked anymore, and check what's newly asked
+// (if it's saved). Something you unchecked stays unchecked when they ask a follow-up.
+let askedFrom = {}; // an asked detail that stands for another question: { "pnum:<id>": "account" }
+let askedRaw = [];  // what the server asked for, before "account" became your number
+let spellAsked = false; // they asked to spell it ("can you spell that?")
+let lastSaid = [];  // the details said last, for "can you spell that?"
+let lastSaidAt = 0, spellOffer = [];
+const notTicked = new Set(); // asked while they had no value: checked once they have one (unless you uncheck them)
+function showQuestion(keys) {
+  const again = keys === askedRaw; // the same question drawn again (My Details changed): already decided
+  askedRaw = keys;
+  // "Can you spell that?": what they named in the same breath, or else what was just said. Long after anything
+  // was said, it's more likely you asking them (the app hears both sides). Decided when they ask.
+  spellAsked = keys.includes("spell");
+  keys = keys.filter((k) => k !== "spell");
+  if (spellAsked && !keys.length) {
+    if (!again) spellOffer = Date.now() - lastSaidAt < 2 * 60 * 1000 ? lastSaid : [];
+    keys = spellOffer.filter((k) => valueOf(k));
+  }
+  if (!keys.length) spellAsked = false; // nothing said yet: nothing to spell
+  // "What's your account number?" on a call to a provider you've saved a number for: that number
+  const p = onCallWith(), first = p && (p.numbers || [])[0];
+  askedFrom = {};
+  keys = [...new Set(keys.map((k) => {
+    if (k !== "account" || !first) return k;
+    askedFrom["pnum:" + first.id] = "account";
+    return "pnum:" + first.id;
+  }))];
+  for (const k of [...autoTicked]) if (!keys.includes(k)) { picked.delete(k); autoTicked.delete(k); }
+  for (const k of [...notTicked]) if (!keys.includes(k)) notTicked.delete(k);
+  for (const k of keys) {
+    if (asked.includes(k) && !notTicked.has(k)) continue; // already offered: your check or uncheck stands
+    if (!valueOf(k)) { notTicked.add(k); continue; } // e.g. My Details haven't come from the server yet
+    notTicked.delete(k);
+    if (!picked.has(k)) { picked.add(k); autoTicked.add(k); }
+  }
+  asked = keys;
+  askedText = S.lastHeard || askedText;
+  moreOpen = [...picked].some((k) => !keys.includes(k)); // show what else is checked
+  renderDetails();
+}
+// After My Details changes: a checked detail that's gone or now empty can't be said, so it's unchecked
+function dropMissingPicks() {
+  if (askedRaw.length) showQuestion(askedRaw); // e.g. you just added the account number they asked for
+  for (const k of [...picked]) if (!valueOf(k)) { picked.delete(k); autoTicked.delete(k); }
+  renderDetails();
+}
+// The question went away unanswered: uncheck only what the app checked for you
+function clearQuestion() {
+  for (const k of autoTicked) picked.delete(k);
+  autoTicked.clear(); notTicked.clear(); asked = []; askedRaw = []; spellAsked = false; moreOpen = false;
+  renderDetails();
+}
+async function giveDetails(spell = false) {
+  if (giving || !picked.size) return;
+  // What's sent, and for which question: checks or a new question arriving meanwhile are left alone.
+  // First asked, first said: what they asked for in the order they asked, then anything else you checked.
+  const sent = [...asked.filter((k) => picked.has(k)), ...[...picked].filter((k) => !asked.includes(k))], forQuestion = shownAt;
+  // Built-in details the server says itself; everything else (your own, their reference, your numbers there) as
+  // "Label: value". Their reference and your numbers there are read one character at a time.
+  const say = sent.map((k) => (FIELDS[k] ? k : { label: labelOf(k), value: valueOf(k), ...(k === "reference" || k.startsWith("pnum:") ? { spell: true } : {}) }))
+    .filter((x) => typeof x === "string" || (x.label && x.value));
+  const answered = asked.filter((k) => sent.includes(k) && !FIELDS[k]).map((k) => askedFrom[k] || k); // so the server stops asking
+  if (spellAsked) answered.push("spell");
+  giving = true; updateGive();
+  const ok = await give({ say, ...(spell ? { spell: true } : {}), answered, details: myDetails });
+  giving = false;
+  if (ok) {
+    lastSaid = sent; lastSaidAt = Date.now();
+    sent.forEach((k) => { picked.delete(k); autoTicked.delete(k); });
+    dismissedAt = forQuestion;
+    if (shownAt === forQuestion) { asked = []; askedRaw = []; spellAsked = false; autoTicked.clear(); notTicked.clear(); moreOpen = false; }
+  }
+  renderDetails();
+}
+// (Not giveDetails itself: a tap passes an event, which would count as "spell")
+$("#giveBtn").onclick = () => giveDetails(spellAsked);
+$("#giveBtn2").onclick = () => giveDetails(spellAsked);
+$("#spellBtn").onclick = () => giveDetails(!spellAsked);
+$("#spellBtn2").onclick = () => giveDetails(!spellAsked);
+
+async function give(payload, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    await api("/api/give", payload);
+    toast("Said"); if (navigator.vibrate) navigator.vibrate(30);
+    return true;
+  } catch (e) { toast(e.message, true); return false; }
+  finally { if (btn) btn.disabled = false; }
+}
+async function sayCustom() {
+  const v = $("#custom").value.trim();
+  if (v && (await give({ text: v, details: myDetails }, $("#sayCustom")))) {
+    $("#custom").value = "";
+    lastSaid = []; // "can you spell that?" is about what you typed now, which the app can't spell for you
+  }
+}
+function onCustomKey(e) {
+  if (e.key === "Enter" && !e.isComposing && !$("#sayCustom").disabled) sayCustom();
+}
+async function playNotice() {
+  try { await api("/api/notice", { details: myDetails }); toast("Playing the AI notice"); } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- CALL: buttons, keypad, phone menu ---------- */
+const LETTERS = { 2: "ABC", 3: "DEF", 4: "GHI", 5: "JKL", 6: "MNO", 7: "PQRS", 8: "TUV", 9: "WXYZ", 0: "+" };
+$("#keys").innerHTML = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
+  .map((k) => `<button class="key" data-key="${k}" aria-label="${k}"><b>${k}</b><small>${LETTERS[k] || ""}</small></button>`).join("");
+let keyQueue = Promise.resolve(); // each digit waits for the one before, so they reach the menu in order
+function pressKey(d, done) {
+  keyQueue = keyQueue.then(() => api("/api/keypad", { digits: d })).then(() => done && toast(done)).catch((err) => toast(err.message, true));
+  return keyQueue;
+}
+$("#keys").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-key]"); if (!b) return;
+  $("#keyDisplay").textContent = ($("#keyDisplay").textContent + b.dataset.key).slice(-20);
+  pressKey(b.dataset.key);
+});
+$("#menuGrid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-press]");
+  if (b) pressKey(b.dataset.press, "Pressed " + b.dataset.press);
+});
+$("#keysBtn").onclick = () => { $("#keyDisplay").textContent = ""; $("#keypad").classList.toggle("hidden"); };
+$("#keysHide").onclick = () => $("#keypad").classList.add("hidden");
+
+/* ---------- DIAL ---------- */
+function renderDial() {
+  setHTML($("#dialSeg"), [["keypad", "Keypad"], ["recents", "Recents"]].map(([k, label]) =>
+    `<button class="seg-btn${dialMode === k ? " on" : ""}" data-dial-mode="${k}" aria-pressed="${dialMode === k}">${label}</button>`).join(""));
+  $("#dialPad").classList.toggle("hidden", dialMode !== "keypad");
+  $("#recentsBox").classList.toggle("hidden", dialMode !== "recents");
+  const whole = dialable(dialed), p = whole && providerWithNumber(dialed);
+  $("#dialNumber").textContent = whole ? fmtNumber(dialed) : dialed;
+  $("#dialWho").textContent = p ? p.name : "";
+  $("#dialCall").disabled = !whole || dialing;
+}
+$("#dialSeg").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-dial-mode]");
+  if (b) { dialMode = b.dataset.dialMode; renderDial(); }
+});
+// The keypad: 1 to 9, + 0 ⌫ (+ only first; at most 15 digits)
+const dialKeyHTML = (k) => `<button class="key" data-dial="${k}" aria-label="${k === "+" ? "Plus" : k}"><b>${k}</b><small>${k === "0" ? "" : LETTERS[k] || ""}</small></button>`;
+$("#dialKeys").innerHTML = [..."123456789+0"].map(dialKeyHTML).join("") +
+  `<button class="key flat" data-dial-back aria-label="Delete. Hold to clear."><b>⌫</b><small></small></button>`;
+function typeDial(k) {
+  if (k === "+") { if (!dialed) dialed = "+"; }
+  else if (digitsOf(dialed).length < 15) dialed += k;
+  renderDial();
+}
+$("#dialKeys").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-dial]");
+  if (b) return typeDial(b.dataset.dial);
+  if (!e.target.closest("[data-dial-back]")) return;
+  if (backHeld) { backHeld = false; return; } // the hold already cleared it
+  dialed = dialed.slice(0, -1); renderDial();
+});
+$("#dialKeys").addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("[data-dial-back]")) return;
+  backHeld = false; clearTimeout(backT);
+  backT = setTimeout(() => { backHeld = true; dialed = ""; renderDial(); }, 600);
+});
+$("#dialKeys").addEventListener("pointerup", () => clearTimeout(backT));
+$("#dialKeys").addEventListener("pointercancel", () => clearTimeout(backT));
+$("#dialKeys").addEventListener("contextmenu", (e) => e.preventDefault()); // a long press is "clear", not a menu
+$("#dialCall").onclick = async () => {
+  if (!dialable(dialed) || dialing) return;
+  dialing = true; renderDial();
+  const started = await startCall({ number: dialed });
+  dialing = false;
+  if (started) dialed = "";
+  renderDial();
+};
+$("#sayBtn").onclick = () => openSheet("say");
+async function toggleAi() {
+  const on = S.call && S.call.aiOn;
+  try { await api(on ? "/api/remove-ai" : "/api/add-ai", {}); toast(on ? "The AI left the call" : "The AI is joining"); poll(); }
+  catch (e) { toast(e.message, true); }
+}
+$("#aiBtn").onclick = toggleAi;
+$("#resumeBtn").onclick = async () => {
+  try { await api("/api/add-ai", {}); toast("The AI is joining"); poll(); } catch (e) { toast(e.message, true); }
+};
+$("#hangBtn").onclick = async () => {
+  const why = S.call && S.call.seconds == null ? "You canceled the call" : "You ended the call";
+  try {
+    await api("/api/hangup", {});
+    if (lastCall && !lastCall.reason) lastCall.reason = why;
+    poll();
+  } catch (e) { toast(e.message, true); }
+};
+
+/* ---------- CALL: ended ---------- */
+// Keeps what the call-ended screen needs while the call is on, then shows it when the call is over
+let detailsFor = ""; // the call whose provider's details are listed
+function trackCall(c) {
+  // A call that's on always wins, and a new one starts fresh. (After they hang up, the server reports the
+  // finished call for a few more seconds: those check-ins must not start over.)
+  if (c && !c.providerDone) {
+    ended = null;
+    if (!lastCall || lastCall.done || lastCall.provider !== c.provider) {
+      const p = providers.find((x) => x.name === c.provider);
+      lastCall = { providerId: p ? p.id : null, provider: c.provider, seconds: null, reason: "", ai: false, heard: { refs: [], rep: "" }, done: false };
+    }
+  }
+  if (c && lastCall && !lastCall.done) {
+    if (c.seconds != null) lastCall.seconds = c.seconds;
+    if (c.aiOn || S.live) lastCall.ai = true;
+    if (S.heard) lastCall.heard = {
+      refs: [...new Set([...lastCall.heard.refs, ...(S.heard.refs || [])])].slice(0, 5),
+      rep: S.heard.rep || lastCall.heard.rep,
+    };
+    if (c.providerDone) { lastCall.reason = lastCall.reason || c.status; lastCall.done = true; ended = lastCall; }
+  } else if (!c && hadCall && lastCall && !lastCall.done) {
+    lastCall.reason = lastCall.reason || "You hung up"; lastCall.done = true; ended = lastCall;
+  }
+  if (hadCall && !c) toast("Call ended");
+  hadCall = Boolean(c);
+  // A different call (or none) changes which details there are: their reference and your numbers there
+  const key = c && !c.providerDone ? c.provider : "";
+  if (key !== detailsFor) {
+    if (key) { lastSaid = []; spellAsked = false; } // "can you spell that?" is about this call
+    detailsFor = key; dropMissingPicks();
+  }
+}
+function renderEnded() {
+  const e = ended;
+  if (!e) { setHTML($("#endedBox"), ""); return; }
+  const h = e.heard || { refs: [], rep: "" };
+  const rows = [
+    ...(h.refs || []).map((r) => `<div class="row"><span class="text"><span class="subtitle">Reference</span><span class="title strong">${esc(r)}</span></span>
+      <button class="small-btn" data-copy="${esc(r)}">Copy</button></div>`),
+    ...(h.rep ? [`<div class="row"><span class="text"><span class="subtitle">Spoke with</span><span class="title strong">${esc(h.rep)}</span></span></div>`] : []),
+  ];
+  const back = callBackFor(e.providerId, e.provider);
+  const n = tx.lines.length;
+  setHTML($("#endedBox"),
+    (rows.length ? `<h2 class="h">Heard on this call</h2><div class="rows">${rows.join("")}</div>` : "") +
+    (n ? `<button class="link-row" data-open-tx>Transcript <span class="detail">${n} ${n === 1 ? "line" : "lines"} ›</span></button>` : "") +
+    (back ? `<button class="btn" style="margin-top:24px" ${back.providerId ? `data-call-again="${esc(back.providerId)}"` : `data-call-again-number="${esc(back.number)}"`}>Call ${esc(callBackName(back))} again</button>` : "") +
+    (back && back.number ? `<button class="btn quiet" data-save-number="${esc(back.number)}">Save as provider</button>` : "") +
+    `<button class="btn quiet"${back ? "" : ` style="margin-top:24px"`} data-go="home">Back to Home</button>`);
+}
+$("#endedBox").addEventListener("click", (e) => {
+  const cp = e.target.closest("[data-copy]");
+  if (cp) {
+    const t = cp.dataset.copy;
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast("Copied " + t), () => toast("Couldn't copy", true));
+    else toast("Couldn't copy", true);
+    return;
+  }
+  const again = e.target.closest("[data-call-again]");
+  if (again) return callProvider(again.dataset.callAgain || (ended && ended.providerId));
+  const againNumber = e.target.closest("[data-call-again-number]");
+  if (againNumber) return startCall({ number: againNumber.dataset.callAgainNumber });
+  const save = e.target.closest("[data-save-number]");
+  if (save) return newProvider({ phone: save.dataset.saveNumber });
+});
+
+/* ---------- live transcript ---------- */
+function takeTranscript(T) {
+  if (!T) return;
+  if (T.last < tx.last) tx = { call: null, last: 0, lines: [] };          // the server restarted: start over
+  if (T.call && T.call !== tx.call) tx = { call: T.call, last: tx.last, lines: [] }; // a new call
+  if (!T.lines.length) return;
+  tx.lines = [...tx.lines, ...T.lines].slice(-200);
+  tx.last = T.lines[T.lines.length - 1].n;
+  $("#txCount").textContent = tx.lines.length + (tx.lines.length === 1 ? " line ›" : " lines ›");
+  if (sheetKind === "transcript") renderTranscript();
+}
+function transcriptRows() {
+  if (!tx.lines.length) return `<div class="row empty">Nothing yet.</div>`;
+  return tx.lines.map((l) => `<div class="row tx-line${l.who === "ai" ? " ai" : ""}">
+    <span class="tx-who">${l.who === "ai" ? "AI" : ""}</span><p class="quote">${esc(l.text)}</p></div>`).join("");
+}
+// Keep the newest line in view while it's live, unless you've scrolled up to read
+function renderTranscript() {
+  const box = $("#sheet"), list = $("#txList");
+  const atBottom = !box.scrollHeight || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  if (list) list.innerHTML = transcriptRows();
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+
+/* ---------- polling ---------- */
+async function poll() {
+  if (!PIN) return;
+  polling++;
+  try {
+    S = await api("/api/state?after=" + tx.last);
+    $("#offline").classList.add("hidden");
+    if (!Object.keys(FIELDS).length) {
+      FIELDS = S.fields; renderDetails();
+      // Only once the passcode is accepted (a wrong one must count as one try, not two)
+      api("/api/details").then((d) => { serverDetails = d; renderMe(); dropMissingPicks(); }).catch(() => {});
+    }
+    renderWarnings();
+    mergeRecaps(S.recaps);
+    takeTranscript(S.transcript);
+    if (startOfDay(Date.now()) !== shownDay) { shownDay = startOfDay(Date.now()); renderTodo(); refreshProviderPage(); } // "Tomorrow" becomes "Due today"
+    $("#txBtn").classList.toggle("hidden", !tx.lines.length);
+    $("#lastTxBtn").classList.toggle("hidden", !tx.lines.length);
+
+    const c = S.call;
+    trackCall(c);
+    refreshNotice();
+    const onCall = Boolean(c && !c.providerDone) || S.live;
+    $("#activeBanner").classList.toggle("hidden", !onCall || view === "call");
+    $("#bannerText").textContent = c ? `On a call with ${c.provider}` : "I'm listening on your merged call";
+    $("#bannerSub").textContent = c
+      ? [callView(S, { name: myFirst() }).title, c.seconds != null ? fmtTimer(c.seconds) : ""].filter(Boolean).join(" · ")
+      : "Tap to see what they say";
+
+    const hasNew = S.suggest.length && S.suggestAt !== dismissedAt;
+    if (hasNew && S.suggestAt !== shownAt) {
+      shownAt = S.suggestAt;
+      if (S.live) ended = null;
+      showQuestion(S.suggest.filter((k) => FIELDS[k] || k === "reference" || k === "account" || k === "spell"));
+      const below = callView(S, { ended, name: myFirst() }).below;
+      if (below !== "none" && below !== "ended") {
+        // Bring the question to the front, but don't throw away a form you're filling in
+        if (FORM_SHEETS.includes(sheetKind.split(":")[0])) toast("They're asking for something. Finish here, then go to the call.");
+        else {
+          if (sheetKind) closeSheet();
+          if (view !== "call") go("call");
+        }
+        $("#keypad").classList.add("hidden");
+        if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+      }
+    }
+    if (!hasNew && (asked.length || spellAsked) && !giving) clearQuestion();
+    renderCall();
+  } catch (e) {
+    if (PIN) $("#offline").classList.remove("hidden");
+  } finally { polling--; }
+}
+
+// A passcode that's easy to guess (the server says): Home shows how to make it longer
+function renderWarnings() { $("#weakPin").classList.toggle("hidden", !S.weakPin); }
+
+/* ---------- lock / unlock ---------- */
+function lock(msg) {
+  PIN = ""; store.set("pin", "");
+  picked.clear(); autoTicked.clear(); asked = []; sheetKind = ""; armed = ""; draft = null; pendingRestore = null; providerDraft = {}; dialed = ""; dialMode = "keypad";
+  ended = null; lastCall = null; lastSaid = []; spellAsked = false;
+  if (Object.keys(FIELDS).length) renderDetails();
+  renderSheet();
+  $("#lockMsg").textContent = msg || "Enter your passcode to unlock.";
+  ["home", "call", "provider", "dial", "appointments", "tabbar", "activeBanner", "callCard", "keypad", "offline"].forEach((v) => $("#" + v).classList.add("hidden"));
+  currentProvider = "";
+  document.body.classList.remove("in-call");
+  document.body.classList.remove("tabs");
+  $("#lock").classList.remove("hidden");
+}
+function unlock() {
+  $("#lock").classList.add("hidden");
+  go("home"); renderHome(); poll();
+}
+// Re-read what's saved on this phone and draw it again
+function reload() { loadSaved(); renderHome(); dropMissingPicks(); renderCall(); }
+// A typed passcode opens the app only once the server says it's right: offline, any passcode would
+// otherwise show what's saved on this phone. (One saved from an earlier unlock opens it right away.)
+$("#unlock").onclick = async () => {
+  const typed = $("#pin").value.trim();
+  if (!typed || $("#unlock").disabled) return;
+  PIN = typed;
+  $("#unlock").disabled = true;
+  $("#lockMsg").textContent = "Checking… The server can take up to a minute to wake up.";
+  try {
+    await api("/api/state?after=" + tx.last); // a wrong one: api() locks again with the server's message
+    store.set("pin", PIN);
+    unlock();
+  } catch (e) {
+    if (PIN) { // not a wrong passcode: the server couldn't be reached or failed
+      PIN = "";
+      $("#lockMsg").textContent = e.name === "TypeError" ? "Can't reach the server. Check your connection and try again." : e.message;
+    }
+  } finally { $("#unlock").disabled = false; }
+};
+$("#pin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#unlock").onclick(); });
+
+wireSheet();
+PIN ? unlock() : lock();
+setInterval(() => { if (!polling) poll(); }, 1000);
+</script>
+</body>
+</html>
