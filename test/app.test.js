@@ -1,6 +1,9 @@
 // Phone app test: runs the real <script> from public/index.html in Node with a stubbed DOM,
 // against a local server, to check the lock screen and that the PIN goes in the x-pin header.
 // Run: node test/app.test.js
+// The tests use fixed dates in early October 2026, so "now" is pinned there (see pin-clock.js).
+process.env.TEST_NOW ||= String(new Date(2026, 9, 5, 10).getTime());
+require("./pin-clock");
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -102,14 +105,14 @@ const ctx = vm.createContext({
   localStorage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = String(v)), removeItem: (k) => delete mem[k] },
   fetch: (p, opts = {}) => { sent.push({ p, opts }); return fetch(APP + p, opts); },
   setInterval: () => 0, // the test calls things itself instead of polling
-  setTimeout, clearTimeout, console, TextEncoder,
+  setTimeout, clearTimeout, console, TextEncoder, Date,
 });
 
 (async () => {
-  const server = spawn(process.execPath, ["server.js"], {
+  const server = spawn(process.execPath, ["-r", "./test/pin-clock.js", "server.js"], {
     cwd: APP_DIR,
     env: {
-      PATH: process.env.PATH, PORT: String(APP_PORT), PIN, WEBHOOK_TOKEN: "tok",
+      TEST_NOW: process.env.TEST_NOW, PATH: process.env.PATH, PORT: String(APP_PORT), PIN, WEBHOOK_TOKEN: "tok",
       P_NAME: "Bar Test", P_DOB: "March 4, 2005", P_PHONE: "6175550142", P_ADDRESS: "1 Main St, Boston",
       P_INSURER: "Blue Cross", P_MEMBER_ID: "XDH123", P_EMAIL: "bar@example.com",
       TWILIO_SID: "ACtest", TWILIO_TOKEN: "secret", TWILIO_NUMBER: "+16175550000", MY_PHONE: "+16175551234",

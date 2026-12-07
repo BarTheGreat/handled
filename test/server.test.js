@@ -1170,6 +1170,8 @@ async function startCall(name = "Dr Lee", number = "617-555-9999", extra = {}) {
     const hear = (t) => vapi({ type: "transcript", role: "user", transcriptType: "final", transcript: t, call: vcall("MN") });
     await hear("Your reference number is CLM-11111.");
     assert.deepEqual((await state()).heard.refs, ["CLM-11111"]);
+    await hear("And your reference number for today’s call is HH-48213.");
+    assert.equal((await state()).heard.refs[0], "HH-48213", "a reference 'for today's call' is caught too");
     await vapi({ type: "status-update", status: "ended", call: vcall("MN") });
     await startCall("Dr Lee", "617-555-9999");
     assert.deepEqual((await state()).heard, { refs: [], rep: "" });

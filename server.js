@@ -296,7 +296,8 @@ const DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|
 function extractRefs(text) {
   const refs = new Set();
   // Each optional part carries its own spaces, so a run of spaces can't make this slow
-  const refRe = /(reference|confirmation|claim|case|authorization|auth|ticket)(?:\s*(?:number|#|no\.?|id))?(?:\s*(?:is|was|:))?\s*([A-Z0-9][A-Z0-9-]{3,19})/gi;
+  // "...reference number for today's call is HH-48213": a short "for/on this call" can sit before "is"
+  const refRe = /(reference|confirmation|claim|case|authorization|auth|ticket)(?:\s*(?:number|#|no\.?|id))?(?:\s+(?:for|on)\s+(?:today['\u2019]?s|this|your|the)\s+(?:call|records?|visit))?(?:\s*(?:is|was|:))?\s*([A-Z0-9][A-Z0-9-]{3,19})/gi;
   let m;
   while ((m = refRe.exec(text))) if (/\d/.test(m[2])) { refs.delete(m[2].toUpperCase()); refs.add(m[2].toUpperCase()); }
   return [...refs].reverse().slice(0, 5);
