@@ -943,8 +943,9 @@ function followupDate(text, from) {
     [`${N}\\s+weeks?\\b`, (m) => plus(7 * num(m[1]))],
     ["\\bnext week\\b", () => plus(7)],
     ["\\btomorrow\\b", () => plus(1)],
-    // A weekday, but not office hours ("Monday through Friday")
-    [`\\b(?:next\\s+)?(${WEEKDAYS.join("|")})\\b(?!\\s*(?:through|thru|to|-|–)\\s*${DAY})`, (m, before) =>
+    // A weekday, but not office hours ("Monday through Friday"), and not one with its date ("Tuesday, January 5": the
+    // date rules below know which Tuesday)
+    [`\\b(?:next\\s+)?(${WEEKDAYS.join("|")})\\b(?!\\s*(?:through|thru|to|-|–)\\s*${DAY})(?!,?\\s+(?:the\\s+)?(?:${MONTH3.join("|")})[a-z]*\\.?\\s+\\d)(?!,?\\s+\\d{1,2}/\\d)`, (m, before) =>
       /(through|thru|to|-|–)\s*$/i.test(before) ? null : plus((WEEKDAYS.indexOf(m[1].toLowerCase()) - day0.getDay() + 7) % 7 || 7)],
     // "May 2", but not "you may 2…"
     ["\\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4})\\b)?",

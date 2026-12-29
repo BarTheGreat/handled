@@ -2,9 +2,11 @@
 
 One tap calls your doctor or insurer with an AI on the line. It gets you through the phone menu, shows you what the rep is asking, and gives your details only when you tap **Say**. After the call you get a recap with the reference number and a follow-up date.
 
-[![Handled walkthrough video](docs/demo.jpg)](https://barmerin.com/#handled)
+[![Handled walkthrough video](docs/demo.jpg)](https://barmerin.com/work/handled/)
 
-**[Watch the 1-minute walkthrough on barmerin.com](https://barmerin.com/#handled)**
+**[Try it in your browser](https://barmerin.com/work/handled/demo/)**: call a pretend insurer, no phone or account needed.
+
+**[Watch the 1-minute walkthrough on barmerin.com](https://barmerin.com/work/handled/)**
 
 ## Why I built it
 
@@ -35,6 +37,14 @@ npm test
 ```
 
 No accounts or setup needed: the tests run the server against a fake Twilio and a fake Vapi, so nothing real is ever called.
+
+## The browser demo
+
+`demo/world.js` stands in for the phone network and the people on the other end. The app and `server.js` are the real ones, running together in one page, so the demo hears, suggests and recaps exactly as a real call does.
+
+```
+node demo/build.js      # writes demo/dist/
+```
 
 ## Set it up yourself
 

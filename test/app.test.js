@@ -896,6 +896,10 @@ const ctx = vm.createContext({
     assert.equal(f("try again tomorrow"), on(2026, 9, 4));
     assert.equal(f("call back Tuesday"), on(2026, 9, 6));
     assert.equal(f("next Saturday"), on(2026, 9, 10), "the next one, not today");
+    assert.equal(f("I have you down for Tuesday, January 5 at 10:30 AM"), on(2027, 0, 5), "a weekday with its date is that date, not the next Tuesday");
+    assert.equal(f("Tuesday, Oct. 20th works"), on(2026, 9, 20));
+    assert.equal(f("Tuesday 10/20"), on(2026, 9, 20));
+    assert.equal(f("The visit on Saturday, September 12 was denied."), null, "a past visit's weekday isn't a follow-up either");
     assert.equal(f("on October 15th"), on(2026, 9, 15));
     assert.equal(f("by Jan 5"), on(2027, 0, 5), "past this year: next year");
     assert.equal(f("by 10/20"), on(2026, 9, 20));
